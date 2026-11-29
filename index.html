@@ -1,0 +1,1984 @@
+<!doctype html><html lang="es"><head><meta name="description" content="Juego para chicos: adiviná los dinosaurios del valle y recorré el Museo de Dinosaurios, con 14 especies y cinco dinosaurios argentinos."><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Valle de los Dinos</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a full-screen living map (canvas) with a floating sticker-album HUD and a storybook quiz card. */
+:root {
+  --ink: #23361f;
+  --card: #fff8e7;
+  --paper: #ffffff;
+  --leaf: #2f7d32;
+  --sun: #ffc93c;
+  --ok: #3fa34d;
+  --no: #e8705f;
+  --opt1: #ffd166;
+  --opt2: #ff9f80;
+  --opt3: #8fd3ff;
+  --shade: rgba(35, 54, 31, .28);
+  --font: 'Fredoka', 'Trebuchet MS', 'Arial Rounded MT Bold', system-ui, sans-serif;
+  color-scheme: light;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; overflow: hidden; background: #9ccc65; color: var(--ink);
+  font-family: var(--font); -webkit-user-select: none; user-select: none;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+#world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
+
+.hud {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  pointer-events: none;
+}
+.hud > * { pointer-events: auto; }
+.brand {
+  font-weight: 700; font-size: 1.35rem; letter-spacing: .01em; color: var(--paper);
+  text-shadow: 0 2px 0 var(--leaf), 2px 0 0 var(--leaf), -2px 0 0 var(--leaf), 0 -2px 0 var(--leaf), 0 4px 6px var(--shade);
+  white-space: nowrap;
+}
+.album {
+  order: 3; flex: 1 1 100%; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+}
+.slot {
+  width: 40px; height: 40px; border-radius: 12px; background: var(--card);
+  border: 3px solid var(--leaf); box-shadow: 0 3px 0 var(--shade); position: relative;
+}
+.slot canvas { width: 100%; height: 100%; display: block; }
+.slot.new { animation: pop .6s ease; }
+.right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.stars {
+  display: flex; align-items: center; gap: 6px; background: var(--card); border: 3px solid var(--leaf);
+  border-radius: 999px; padding: 3px 12px 3px 6px; font-weight: 700; font-size: 1.2rem;
+  font-variant-numeric: tabular-nums; box-shadow: 0 3px 0 var(--shade);
+}
+.stars svg { width: 26px; height: 26px; }
+.iconbtn {
+  width: 42px; height: 42px; border-radius: 50%; border: 3px solid var(--leaf); background: var(--card);
+  box-shadow: 0 3px 0 var(--shade); display: grid; place-items: center; cursor: pointer; padding: 0; color: var(--ink);
+}
+.iconbtn svg { width: 22px; height: 22px; }
+.iconbtn:focus-visible, button:focus-visible { outline: 4px solid var(--sun); outline-offset: 2px; }
+@media (max-width: 460px) {
+  .album { gap: 4px; }
+  .slot { width: 32px; height: 32px; border-width: 2px; border-radius: 10px; }
+  .brand { font-size: 1.15rem; }
+}
+@media (min-width: 1280px) {
+  .album { order: 0; flex: 0 1 auto; margin-left: 12px; }
+}
+@media (max-width: 430px) { .brand { display: none; } }
+.hudpill {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 4px 14px 4px 10px;
+  font: 700 1.1rem var(--font); color: var(--ink); background: var(--sun); cursor: pointer;
+  border: 3px solid var(--leaf); border-radius: 999px; box-shadow: 0 3px 0 var(--shade);
+}
+.hudpill svg { width: 22px; height: 22px; }
+.big.alt { background: var(--opt3); }
+
+#hint {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 9;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  background: var(--card); border: 3px solid var(--leaf); border-radius: 999px;
+  padding: 10px 22px; font-weight: 600; font-size: 1.25rem; box-shadow: 0 4px 0 var(--shade);
+  animation: bob 1.6s ease-in-out infinite; pointer-events: none; white-space: nowrap;
+}
+
+.overlay {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center;
+  background: rgba(30, 50, 25, .38);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: calc(env(safe-area-inset-top, 0px) + 16px) calc(env(safe-area-inset-bottom, 0px) + 16px);
+}
+.card {
+  position: relative; width: min(420px, 100%); max-height: 100%; overflow-y: auto;
+  background: var(--card); border: 5px solid var(--leaf); border-radius: 30px;
+  box-shadow: 0 8px 0 var(--shade); padding: 18px 18px 20px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 12px; animation: pop .35s ease;
+}
+#portrait {
+  width: 100%; aspect-ratio: 16 / 10; max-width: 100%; display: block; border-radius: 20px;
+  background: linear-gradient(#bfe9ff, #e9f8d8 62%, #a5d66b 62%);
+  border: 3px solid rgba(47, 125, 50, .35);
+}
+.card h2 { margin: 0; text-align: center; font-size: 1.6rem; font-weight: 700; text-wrap: balance; }
+#options { display: flex; flex-direction: column; gap: 10px; }
+.opt { display: flex; gap: 8px; }
+.answer {
+  flex: 1; min-width: 0; font: 600 1.35rem var(--font); color: var(--ink); cursor: pointer;
+  border: 3px solid var(--ink); border-bottom-width: 7px; border-radius: 20px; padding: 12px 14px;
+  transition: transform .1s, background .2s, opacity .2s; overflow-wrap: anywhere;
+}
+.answer:active { transform: translateY(3px); border-bottom-width: 4px; }
+.opt:nth-child(1) .answer { background: var(--opt1); }
+.opt:nth-child(2) .answer { background: var(--opt2); }
+.opt:nth-child(3) .answer { background: var(--opt3); }
+.answer.right { background: var(--ok) !important; color: #fff; }
+.answer.wrong { opacity: .35; animation: shake .45s; text-decoration: line-through; }
+.answer.dim { opacity: .35; }
+.say { width: 54px; flex: 0 0 54px; height: auto; border-radius: 18px; }
+.say svg { width: 26px; height: 26px; }
+.msg { margin: 0; text-align: center; font-size: 1.15rem; font-weight: 500; }
+.msg.tryagain { color: #b6452f; font-weight: 600; }
+.yay { margin: 0; text-align: center; font-size: 1.6rem; font-weight: 700; color: var(--ok); }
+.fact {
+  margin: 0; font-size: 1.15rem; line-height: 1.4; background: var(--paper); border-radius: 18px;
+  padding: 12px 14px; border: 2px dashed rgba(47, 125, 50, .5);
+}
+.big {
+  font: 700 1.35rem var(--font); background: var(--sun); color: var(--ink); cursor: pointer;
+  border: 3px solid var(--ink); border-bottom-width: 7px; border-radius: 20px; padding: 12px 16px;
+}
+.big:active { transform: translateY(3px); border-bottom-width: 4px; }
+.close {
+  position: absolute; top: 10px; right: 10px; width: 40px; height: 40px;
+}
+.win h2 { font-size: 1.9rem; }
+.win p { margin: 0; text-align: center; font-size: 1.2rem; }
+
+
+/* ---------- Museo de Dinosaurios ---------- */
+:root {
+  --stone: #efe4c9; --wood: #6b4a2b; --plaque: #fff3dc;
+  --carn: #c9483c; --carn-bg: #fde1db; --herb: #2f8f3e; --herb-bg: #ddf2d4;
+  --pisc: #2373bf; --pisc-bg: #d9ecff; --sky1: #bfe9ff; --think: #fff4d2; --think-line: #c98f00;
+}
+.screen {
+  position: fixed; inset: 0; z-index: 35; overflow-y: auto; overscroll-behavior: contain;
+  background-color: var(--stone); color: var(--ink);
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(107,74,43,.08) 0 3px, transparent 4px),
+    radial-gradient(circle at 70% 75%, rgba(107,74,43,.06) 0 2px, transparent 3px);
+  background-size: 46px 46px, 34px 34px;
+}
+.diet-carnivoro { --dc: var(--carn); --tint: var(--carn-bg); }
+.diet-herbivoro { --dc: var(--herb); --tint: var(--herb-bg); }
+.diet-piscivoro { --dc: var(--pisc); --tint: var(--pisc-bg); }
+.m-top {
+  position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: var(--leaf); color: var(--paper); box-shadow: 0 4px 0 var(--shade);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 10px); padding-bottom: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.m-title { margin: 0; flex: 1; min-width: 0; font-size: clamp(1.3rem, 4vw, 2rem); font-weight: 700; text-wrap: balance; }
+.pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 6px 18px;
+  font: 700 1.15rem var(--font); color: var(--ink); background: var(--sun); cursor: pointer;
+  border: 3px solid var(--ink); border-bottom-width: 6px; border-radius: 999px;
+}
+.pill:active { transform: translateY(2px); border-bottom-width: 4px; }
+.pill svg { width: 22px; height: 22px; flex: none; }
+.pill.alt { background: var(--paper); }
+.pill.sm { min-height: 46px; padding: 4px 14px; }
+.f-nav { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.f-count { font-weight: 700; font-size: 1.1rem; font-variant-numeric: tabular-nums; min-width: 4.6ch; text-align: center; }
+.amb[aria-pressed="true"] { background: var(--sun); }
+@media (max-width: 560px) { .f-nav .lbl { display: none; } .pill.sm { padding: 4px 10px; } }
+.m-body {
+  max-width: 1100px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px calc(env(safe-area-inset-bottom, 0px) + 40px);
+}
+.lead { margin: 0; font-size: 1.3rem; font-weight: 600; text-align: center; text-wrap: balance; }
+.sabias {
+  background: var(--card); border: 4px solid var(--wood); border-radius: 24px; padding: 16px 18px;
+  box-shadow: 0 6px 0 var(--shade); display: flex; flex-direction: column; gap: 10px;
+}
+.sabias h2 { margin: 0; font-size: 1.45rem; }
+.sabias p { margin: 0; font-size: 1.15rem; line-height: 1.5; max-width: 70ch; }
+.cat { display: flex; flex-direction: column; gap: 12px; }
+.cat-head { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+.plaque {
+  margin: 0; background: var(--wood); color: var(--plaque); font-weight: 700; font-size: 1.4rem;
+  padding: 8px 18px; border-radius: 14px; box-shadow: inset 0 0 0 3px rgba(255,255,255,.18), 0 4px 0 var(--shade);
+}
+.cat-note { margin: 0; font-size: 1.12rem; flex: 1 1 260px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 14px; }
+.mcard {
+  position: relative; display: flex; flex-direction: column; gap: 5px; text-align: left; cursor: pointer;
+  font: inherit; color: var(--ink); background: var(--card); padding: 8px 8px 12px;
+  border: 3px solid var(--ink); border-bottom-width: 7px; border-radius: 22px;
+  animation: rise .4s both; animation-delay: calc(var(--i) * 45ms); transition: transform .12s;
+}
+.mcard:hover { transform: translateY(-3px) rotate(-.6deg); }
+.mcard canvas {
+  width: 100%; aspect-ratio: 16 / 10; max-width: 100%; display: block; border-radius: 16px;
+  background: linear-gradient(var(--sky1), #f4f7e3 64%, var(--tint) 64%);
+}
+.mname { font-weight: 700; font-size: 1.12rem; line-height: 1.15; padding: 2px 4px 0; overflow-wrap: break-word; hyphens: auto; }
+.msci { font-style: italic; font-size: .95rem; opacity: .75; padding: 0 4px; overflow-wrap: anywhere; }
+.chip {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; background: var(--dc); color: #fff;
+  font-weight: 600; font-size: .98rem; border-radius: 999px; padding: 3px 11px 3px 7px; margin-left: 2px;
+}
+.chip svg { width: 18px; height: 18px; }
+.mplace { display: flex; gap: 4px; align-items: center; font-size: .98rem; padding: 0 4px; }
+.mplace svg { width: 16px; height: 16px; flex: none; color: var(--dc); }
+.mfoot { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; padding: 2px 4px 0; }
+.mstars { display: flex; }
+.mstars svg { width: 20px; height: 20px; }
+.seen { font-size: .8rem; font-weight: 600; background: var(--herb-bg); border-radius: 999px; padding: 2px 8px; }
+.ar {
+  position: absolute; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: 5px; background: var(--paper);
+  border: 2px solid var(--ink); border-radius: 999px; padding: 2px 9px 2px 4px; font-size: .82rem; font-weight: 700;
+}
+.ar.inline { position: static; align-self: flex-start; font-size: .95rem; }
+.ar.warn { background: var(--think); }
+.flag {
+  width: 22px; height: 15px; border-radius: 3px; position: relative; flex: none; border: 1px solid rgba(0,0,0,.25);
+  background: linear-gradient(#74acdf 33%, #fff 33% 67%, #74acdf 67%);
+}
+.flag::after { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #f6b40e; }
+.panel {
+  background: var(--card); border: 4px solid var(--leaf); border-radius: 26px; padding: 16px;
+  box-shadow: 0 6px 0 var(--shade); display: flex; flex-direction: column; gap: 14px; min-width: 0;
+  animation: rise .45s both; animation-delay: calc(var(--i) * 70ms);
+}
+.panel.hero { border-color: var(--dc); }
+.p-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.p-head h2 { margin: 0; font-size: 1.55rem; display: flex; align-items: center; gap: 10px; text-wrap: balance; }
+.p-head h2 svg { width: 32px; height: 32px; flex: none; color: var(--dc); }
+.listen {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 46px; padding: 6px 16px; cursor: pointer;
+  font: 600 1.05rem var(--font); color: var(--ink); background: var(--paper); border: 3px solid var(--ink); border-radius: 999px;
+}
+.listen svg { width: 22px; height: 22px; }
+.panel p { margin: 0; font-size: 1.22rem; line-height: 1.5; max-width: 62ch; }
+.art { width: 100%; max-width: 100%; aspect-ratio: 16 / 10; display: block; border-radius: 18px; border: 3px solid rgba(47,125,50,.3); object-fit: cover; }
+.art.wide { aspect-ratio: 2 / 1; }
+.heroart { background: linear-gradient(var(--sky1), #f1f6df 66%, var(--tint) 66%); }
+.fig { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fig figcaption { font-size: 1rem; opacity: .85; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hero-top { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; align-items: center; }
+@media (max-width: 720px) { .hero-top { grid-template-columns: minmax(0, 1fr); } }
+.hero-txt { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; }
+.f-name { margin: 0; font-size: clamp(2.1rem, 6vw, 3.2rem); line-height: 1.02; text-wrap: balance; overflow-wrap: anywhere; }
+.f-sci { font-style: italic; font-size: 1.25rem; opacity: .8; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.fact-box { background: var(--paper); border-radius: 18px; padding: 10px 14px; border: 2px solid rgba(35,54,31,.14); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fact-box b { font-size: .85rem; text-transform: uppercase; letter-spacing: .07em; opacity: .75; display: flex; gap: 6px; align-items: center; }
+.fact-box b svg { width: 18px; height: 18px; }
+.fact-box > span { font-size: 1.15rem; font-weight: 500; }
+.fact-box small { font-size: .95rem; opacity: .8; }
+.bar { position: relative; height: 16px; border-radius: 999px; background: #e7dcc2; margin: 6px 0 18px; }
+.bar > span { position: absolute; inset: 0 auto 0 0; min-width: 8px; background: var(--dc); border-radius: 999px; }
+.bar > i { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; background: var(--ink); border-radius: 2px; }
+.bar > i::after { content: "colectivo (12 m)"; position: absolute; top: calc(100% + 1px); left: 50%; transform: translateX(-50%); font-size: .75rem; font-style: normal; white-space: nowrap; }
+.disc { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 1.12rem; line-height: 1.4; }
+.disc dt { font-weight: 700; }
+.disc dd { margin: 0; }
+.know, .think { border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.know { background: var(--herb-bg); border: 3px solid var(--herb); }
+.think { background: var(--think); border: 3px dashed var(--think-line); }
+.know h3, .think h3 { margin: 0; font-size: 1.2rem; display: flex; gap: 8px; align-items: center; }
+.know h3 svg, .think h3 svg { width: 24px; height: 24px; flex: none; }
+.lst { margin: 0; padding-left: 1.2em; font-size: 1.14rem; line-height: 1.45; display: grid; gap: 6px; }
+.curio { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.curio li { background: var(--paper); border-radius: 18px; padding: 12px 14px; font-size: 1.14rem; line-height: 1.4; border: 2px solid rgba(35,54,31,.14); display: flex; gap: 10px; align-items: flex-start; }
+.curio li svg { width: 28px; height: 28px; flex: none; }
+.qq { display: flex; flex-direction: column; gap: 10px; background: var(--paper); border-radius: 18px; padding: 12px; border: 2px solid rgba(35,54,31,.14); }
+.qq h3 { margin: 0; font-size: 1.28rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qopts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.qopt {
+  font: 600 1.15rem var(--font); min-height: 58px; padding: 8px 10px; cursor: pointer; color: var(--ink);
+  border: 3px solid var(--ink); border-bottom-width: 6px; border-radius: 16px; transition: opacity .2s;
+}
+.qopt:nth-child(1) { background: var(--opt1); } .qopt:nth-child(2) { background: var(--opt2); } .qopt:nth-child(3) { background: var(--opt3); }
+.qopt:disabled { cursor: default; }
+.qopt.right { background: var(--ok) !important; color: #fff; }
+.qopt.wrongpick { background: #f3c2b8 !important; text-decoration: line-through; }
+.qopt.dim { opacity: .4; }
+.qfb { margin: 0; font-size: 1.12rem; font-weight: 500; border-radius: 12px; padding: 8px 12px; }
+.qfb.ok { background: var(--herb-bg); } .qfb.no { background: var(--carn-bg); }
+.qres { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; background: var(--think); border: 3px solid var(--sun); border-radius: 20px; padding: 16px; }
+.qres svg { width: 46px; height: 46px; }
+.res-title { font-size: 1.5rem !important; font-weight: 700; }
+.f-foot { display: flex; gap: 10px; flex-wrap: wrap; }
+.f-foot .pill { flex: 1 1 150px; }
+@keyframes rise { from { transform: translateY(18px) scale(.97); opacity: .35; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mcard, .panel { animation: none; } }
+
+#home { z-index: 32; }
+.home-card { width: min(580px, 100%); }
+.home-title { margin: 0; text-align: center; font-size: clamp(2rem, 7vw, 2.8rem); line-height: 1.05; color: var(--leaf); text-wrap: balance; }
+.home-sub { margin: 0; text-align: center; font-size: 1.15rem; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.choice {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; cursor: pointer;
+  font: inherit; color: var(--ink); padding: 12px; border: 3px solid var(--ink); border-bottom-width: 7px; border-radius: 22px;
+}
+.choice:active { transform: translateY(3px); border-bottom-width: 4px; }
+.choice.play { background: var(--opt1); }
+.choice.museo { background: var(--opt3); }
+.choice canvas { width: 100%; max-width: 230px; aspect-ratio: 16 / 10; }
+.choice b { font-size: 1.4rem; }
+.choice span { font-size: 1.05rem; }
+.credit { font-size: .95rem; opacity: .8; }
+.credit a { color: var(--ink); }
+@keyframes pop { 0% { transform: scale(.7); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes bob { 0%,100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -8px); } }
+@keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-10px); } 40% { transform: translateX(10px); } 60% { transform: translateX(-7px); } 80% { transform: translateX(7px); } }
+@media (prefers-reduced-motion: reduce) {
+  #hint, .card, .slot.new, .answer.wrong { animation: none; }
+}
+</style>
+
+<div id="home" class="overlay">
+  <div class="card home-card" role="dialog" aria-modal="true" aria-labelledby="h-title">
+    <h1 class="home-title" id="h-title">Valle de los Dinos</h1>
+    <p class="home-sub">¿Qué querés hacer?</p>
+    <div class="choices">
+      <button class="choice play" id="go-valle"><canvas id="h-valle" width="320" height="200" aria-hidden="true"></canvas><b>Jugar en el valle</b><span>Tocá dinosaurios y adiviná su nombre</span></button>
+      <button class="choice museo" id="go-museo"><canvas id="h-museo" width="320" height="200" aria-hidden="true"></canvas><b>Museo de Dinosaurios</b><span>Conocé su historia y respondé preguntas</span></button>
+    </div>
+    <p class="home-sub" id="h-progress"></p>
+    <p class="home-sub credit"><a href="https://juliandomenech.com/?utm_source=juego&amp;utm_medium=credito&amp;utm_campaign=valle-de-los-dinos" target="_blank" rel="noopener">Creado por Julián Domenech</a></p>
+  </div>
+</div>
+
+<canvas id="world" aria-label="Mapa del valle con dinosaurios que caminan. Tocá uno para adivinar su nombre."></canvas>
+
+<header class="hud">
+  <div class="brand">Valle de los Dinos</div>
+  <div class="album" id="album" aria-label="Álbum de dinosaurios descubiertos"></div>
+  <div class="right">
+    <button class="hudpill" id="open-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M6 9.5V20h12V9.5M10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Inicio</button>
+    <div class="stars" title="Estrellas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17.1 6.1 20.3l1.3-6.5L2.5 9.3l6.6-.8z" fill="#ffc93c" stroke="#23361f" stroke-width="1.6" stroke-linejoin="round"/></svg><span id="stars">0</span></div>
+    <button class="iconbtn" id="sound" aria-label="Apagar sonido" aria-pressed="true"></button>
+  </div>
+</header>
+
+<div id="hint">Tocá un dinosaurio</div>
+
+<div id="quiz" class="overlay" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="q-title">
+    <button class="iconbtn close" id="close" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
+    <canvas id="portrait" width="640" height="400"></canvas>
+    <h2 id="q-title">¿Qué dinosaurio es?</h2>
+    <div id="ask">
+      <div id="options"></div>
+      <p class="msg" id="msg" style="margin-top:10px">Elegí el nombre correcto</p>
+    </div>
+    <div id="result" hidden>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <p class="yay" id="yay"></p>
+        <p class="fact" id="fact"></p>
+        <button class="big alt" id="to-museum" hidden>Ver su ficha en el museo</button>
+        <button class="big" id="next">¡A seguir explorando!</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="win" class="overlay" hidden>
+  <div class="card win" role="dialog" aria-modal="true" aria-labelledby="w-title">
+    <h2 id="w-title">¡Descubriste todos los dinosaurios!</h2>
+    <p>Sos un gran explorador del valle.</p>
+    <p id="win-stars"></p>
+    <button class="big" id="again">Jugar otra vez</button>
+  </div>
+</div>
+
+<section id="museum" lang="es" class="screen" hidden aria-labelledby="m-title">
+  <div class="m-top">
+    <button class="pill" id="m-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Inicio</button>
+    <h1 class="m-title" id="m-title">Museo de Dinosaurios</h1>
+    <button class="iconbtn amb" aria-label="Sonido ambiente" aria-pressed="false" title="Sonido ambiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h11a3 3 0 10-3-3M3 15h15a3 3 0 11-3 3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="m-body">
+    <p class="lead">Tocá una tarjeta para conocer a cada dinosaurio.</p>
+    <div class="sabias">
+      <h2>¿Sabías que…?</h2>
+      <p>Los dinosaurios vivieron en la Tierra durante muchísimo tiempo. Los dinosaurios <b>no avianos</b> (todos menos las aves) desaparecieron hace unos <b>66 millones de años</b>.</p>
+      <p>¡Pero no desaparecieron todos! Las <b>aves</b> de hoy descienden de los <b>terópodos</b>: dinosaurios que caminaban en dos patas, como el Tiranosaurio Rex o el Carnotaurus. Cada pajarito que ves es un pariente de los dinosaurios.</p>
+      <button class="listen" id="m-listen" style="align-self:flex-start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Escuchar</span></button>
+    </div>
+    <div id="m-cats" class="stack" style="gap:28px"></div>
+  </div>
+</section>
+
+<section id="ficha" lang="es" class="screen" hidden aria-label="Ficha del dinosaurio">
+  <div class="m-top">
+    <button class="pill" id="f-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Museo</button>
+    <div class="f-nav">
+      <button class="pill sm" id="f-prev" aria-label="Anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">Anterior</span></button>
+      <span class="f-count" id="f-count">1 de 11</span>
+      <button class="pill sm" id="f-next" aria-label="Siguiente"><span class="lbl">Siguiente</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <button class="iconbtn amb" aria-label="Sonido ambiente" aria-pressed="false" title="Sonido ambiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h11a3 3 0 10-3-3M3 15h15a3 3 0 11-3 3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="m-body" id="f-body"></div>
+</section>
+
+<canvas id="fx"></canvas>
+
+<script>
+(() => {
+'use strict';
+const TAU = Math.PI * 2;
+
+/* ---------- drawing helpers (local units, facing right, ground at y = 0) ---------- */
+function ell(c, x, y, rx, ry, r = 0) { c.beginPath(); c.ellipse(x, y, rx, ry, r, 0, TAU); c.fill(); c.stroke(); }
+function poly(c, p) { c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); c.fill(); c.stroke(); }
+function blob(c, p) {
+  const n = p.length / 2;
+  const mx = (a, b) => (p[2 * a] + p[2 * b]) / 2, my = (a, b) => (p[2 * a + 1] + p[2 * b + 1]) / 2;
+  c.beginPath(); c.moveTo(mx(n - 1, 0), my(n - 1, 0));
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; c.quadraticCurveTo(p[2 * i], p[2 * i + 1], mx(i, j), my(i, j)); }
+  c.closePath(); c.fill(); c.stroke();
+}
+function rrect(c, x, y, w, h, r) {
+  c.beginPath();
+  if (c.roundRect) c.roundRect(x, y, w, h, r);
+  else { c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  c.fill(); c.stroke();
+}
+function limb(c, x, y, w, len, ang) { c.save(); c.translate(x, y); c.rotate(ang); rrect(c, -w / 2, -w / 3, w, len + w / 3, w / 2.2); c.restore(); }
+function eye(c, x, y, r) {
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.stroke();
+  c.fillStyle = '#1d1d1d'; c.beginPath(); c.arc(x + r * .3, y, r * .58, 0, TAU); c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(x + r * .5, y - r * .28, r * .22, 0, TAU); c.fill();
+}
+function dots(c, color, pts) { c.fillStyle = color; for (let i = 0; i < pts.length; i += 3) { c.beginPath(); c.arc(pts[i], pts[i + 1], pts[i + 2], 0, TAU); c.fill(); } }
+function smile(c, x, y, w) { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w / 2, y + w * .35, x + w, y); c.stroke(); }
+const IVORY = '#fff4d6';
+
+/* ---------- species of the valley ---------- */
+const SPECIES = [
+  { id: 'trex', name: 'Tiranosaurio Rex', meat: true, size: 1.12, speed: 1, b: '#7cb342', d: '#5a8a2c', a: '#d9ef9f', o: '#2c4417',
+    fact: 'Era uno de los carnívoros más grandes. Tenía dientes del tamaño de una banana ¡y unos bracitos muy cortos!',
+    box: [-108, -112, 74, 2],
+    draw(c, k, s) {
+      c.fillStyle = k.d; limb(c, -4, -44, 17, 44, -s);
+      c.fillStyle = k.b; blob(c, [-12, -68, -60, -58, -108, -44, -58, -44, -10, -36]);
+      ell(c, 4, -54, 34, 24, -.35);
+      c.fillStyle = k.a; c.beginPath(); c.ellipse(16, -45, 17, 11, -.45, 0, TAU); c.fill();
+      c.fillStyle = k.b; limb(c, 4, -44, 18, 44, s);
+      limb(c, 32, -58, 7, 15, .8);
+      blob(c, [16, -72, 30, -92, 42, -86, 36, -60]);
+      rrect(c, 30, -86, 40, 12, 6);
+      c.fillStyle = '#fff'; c.beginPath();
+      for (let x = 38; x < 66; x += 7) { c.moveTo(x, -86); c.lineTo(x + 3, -81); c.lineTo(x + 6, -86); }
+      c.fill();
+      c.fillStyle = k.b; rrect(c, 22, -112, 52, 30, 13);
+      dots(c, k.d, [-20, -66, 4, -36, -60, 3.5, -54, -52, 3, 66, -100, 2]);
+      eye(c, 42, -101, 6);
+    } },
+  { id: 'tri', name: 'Triceratops', meat: false, size: 1, speed: .8, b: '#f4a43a', d: '#c97d1c', a: '#ef6f4a', o: '#5a3510',
+    fact: 'Su nombre quiere decir “cara con tres cuernos”. Comía plantas y usaba su gran escudo para protegerse.',
+    box: [-92, -92, 96, 2],
+    draw(c, k, s) {
+      c.fillStyle = k.d; limb(c, -30, -30, 15, 30, s); limb(c, 24, -30, 15, 30, -s);
+      c.fillStyle = k.b; blob(c, [-38, -44, -86, -28, -92, -24, -38, -22]);
+      ell(c, -2, -40, 46, 27);
+      dots(c, k.d, [-20, -50, 5, -2, -56, 4, 14, -48, 3.5, -32, -38, 3]);
+      c.fillStyle = k.a; ell(c, 44, -60, 21, 29, .35);
+      dots(c, '#ffd1a8', [38, -78, 3.5, 54, -78, 3.5, 60, -64, 3]);
+      c.fillStyle = k.b; limb(c, -24, -28, 16, 28, -s); limb(c, 30, -28, 16, 28, s);
+      blob(c, [42, -60, 76, -56, 94, -38, 66, -24, 44, -36]);
+      c.fillStyle = IVORY;
+      poly(c, [54, -60, 62, -62, 76, -90]);
+      poly(c, [62, -58, 70, -58, 90, -84]);
+      poly(c, [84, -48, 90, -46, 95, -60]);
+      eye(c, 66, -46, 5);
+    } },
+  { id: 'steg', name: 'Estegosaurio', meat: false, size: 1, speed: .7, b: '#4db6ac', d: '#2f8f86', a: '#f06292', o: '#163f3b',
+    fact: 'Tenía placas grandes en la espalda y púas en la cola para defenderse. Su cerebro era muy chiquito comparado con su cuerpo.',
+    box: [-100, -96, 70, 2],
+    draw(c, k, s) {
+      c.fillStyle = k.a;
+      [[-36, 20], [-22, 26], [-6, 30], [10, 30], [24, 25], [36, 19]].forEach(([x, h]) => {
+        const y = -40 - 24 * Math.sqrt(Math.max(0, 1 - (x / 46) ** 2));
+        poly(c, [x - 9, y + 8, x - 8, y - h * .6, x, y - h, x + 8, y - h * .6, x + 9, y + 8]);
+      });
+      c.fillStyle = k.d; limb(c, -28, -34, 15, 34, s); limb(c, 26, -28, 13, 28, -s);
+      c.fillStyle = IVORY; poly(c, [-86, -42, -80, -42, -96, -62]); poly(c, [-76, -42, -70, -42, -82, -64]);
+      c.fillStyle = k.b; blob(c, [-38, -46, -94, -42, -100, -36, -38, -26]);
+      ell(c, 0, -40, 46, 24, -.05);
+      dots(c, k.d, [-24, -40, 4, -6, -48, 4.5, 14, -36, 3.5]);
+      limb(c, -22, -34, 16, 34, -s); limb(c, 30, -28, 14, 28, s);
+      blob(c, [34, -48, 56, -34, 70, -26, 68, -14, 48, -18, 32, -30]);
+      eye(c, 58, -26, 4);
+    } },
+  { id: 'brach', name: 'Braquiosaurio', meat: false, size: 1.08, speed: .55, b: '#7986cb', d: '#5561a8', a: '#c5cae9', o: '#232a5c',
+    fact: 'Era altísimo: con su cuello larguísimo comía las hojas de las copas de los árboles. ¡Tan alto como un edificio de 4 pisos!',
+    box: [-92, -190, 90, 2],
+    draw(c, k, s) {
+      c.fillStyle = k.d; limb(c, -26, -56, 16, 56, s); limb(c, 26, -56, 16, 56, -s);
+      c.fillStyle = k.b; blob(c, [-34, -70, -88, -54, -92, -48, -34, -50]);
+      ell(c, 0, -66, 44, 28, -.12);
+      blob(c, [22, -80, 40, -132, 52, -168, 70, -168, 60, -128, 44, -64]);
+      dots(c, k.d, [-18, -76, 5, 2, -82, 4, -10, -58, 3.5, 20, -66, 3, 48, -120, 3, 54, -148, 2.5]);
+      limb(c, -20, -54, 17, 54, -s); limb(c, 30, -56, 17, 56, s);
+      ell(c, 62, -180, 9, 7);
+      ell(c, 72, -170, 18, 11, .15);
+      eye(c, 74, -173, 4);
+      smile(c, 80, -164, 8);
+    } },
+  { id: 'raptor', name: 'Velociraptor', meat: true, size: .95, speed: 1.5, b: '#b08968', d: '#8a6446', a: '#e9c46a', o: '#3d2817',
+    fact: 'Era del tamaño de un pavo, muy rápido y tenía plumas. Tenía una garra grande en cada pata.',
+    box: [-84, -70, 66, 2],
+    draw(c, k, s) {
+      c.fillStyle = k.d; limb(c, -2, -32, 9, 32, -s);
+      c.fillStyle = k.b; blob(c, [-8, -44, -60, -48, -84, -48, -60, -42, -8, -32]);
+      c.fillStyle = k.a; poly(c, [-70, -48, -84, -56, -78, -44]);
+      c.fillStyle = k.b; ell(c, 4, -40, 22, 14, -.2);
+      c.strokeStyle = k.d; c.lineWidth = 3;
+      [[-6, -48], [2, -50], [10, -50]].forEach(([x, y]) => { c.beginPath(); c.moveTo(x, y); c.lineTo(x - 4, y + 12); c.stroke(); });
+      c.strokeStyle = k.o; c.lineWidth = 3.5;
+      limb(c, 4, -32, 10, 32, s);
+      c.fillStyle = k.a; poly(c, [20, -42, 30, -34, 22, -32]);
+      c.fillStyle = k.b; limb(c, 22, -42, 5, 12, .9);
+      blob(c, [16, -46, 28, -64, 58, -66, 66, -56, 36, -50, 24, -36]);
+      c.fillStyle = k.a; poly(c, [28, -64, 20, -72, 34, -66]);
+      eye(c, 42, -60, 4);
+      smile(c, 50, -54, 10);
+    } },
+  { id: 'anky', name: 'Anquilosaurio', meat: false, size: 1, speed: .6, b: '#c49a6c', d: '#9a7349', a: '#7d5a3a', o: '#3f2a14',
+    fact: 'Estaba cubierto por una armadura dura como un tanque y tenía una cola con forma de mazo.',
+    box: [-102, -58, 70, 2],
+    draw(c, k, s) {
+      c.fillStyle = k.d; limb(c, -28, -20, 15, 20, s); limb(c, 28, -20, 15, 20, -s);
+      c.fillStyle = k.b; blob(c, [-40, -32, -82, -24, -86, -20, -40, -18]);
+      c.fillStyle = k.a; ell(c, -90, -21, 12, 10);
+      c.fillStyle = IVORY;
+      for (let x = -38; x <= 38; x += 15) poly(c, [x - 6, -30, x + 6, -30, x, -48 + Math.abs(x) * .12]);
+      c.fillStyle = k.b; ell(c, 0, -28, 48, 21);
+      dots(c, k.a, [-30, -34, 4, -15, -40, 4.5, 0, -42, 4.5, 15, -40, 4.5, 30, -34, 4, -22, -26, 3.5, -6, -30, 3.5, 10, -30, 3.5, 24, -26, 3.5]);
+      limb(c, -22, -18, 16, 18, -s); limb(c, 32, -18, 16, 18, s);
+      blob(c, [40, -32, 62, -32, 68, -18, 46, -14, 38, -22]);
+      eye(c, 54, -25, 4);
+    } },
+  { id: 'ptera', name: 'Pterodáctilo', fly: true, meat: true, size: .95, speed: 1.4, b: '#e57373', d: '#c24f4f', a: '#ffcc80', o: '#5c1d1d',
+    fact: 'No era un dinosaurio: era un reptil volador. Sus alas eran de piel, sostenidas por un dedo larguísimo de cada mano.',
+    box: [-40, -58, 62, 40],
+    draw(c, k, s, ph) {
+      const f = Math.sin(ph);
+      c.fillStyle = k.d; poly(c, [8, -2, -10, 0, -2, -50 * f - 4]);
+      c.fillStyle = k.b; ell(c, 0, 0, 14, 7);
+      limb(c, -8, 4, 3, 9, .7);
+      blob(c, [6, -4, 14, -16, 22, -14, 14, 2]);
+      c.fillStyle = k.a; poly(c, [18, -20, 8, -28, 24, -21]);
+      c.fillStyle = k.b; blob(c, [14, -16, 24, -22, 60, -14, 24, -10]);
+      c.fillStyle = '#fff'; c.beginPath();
+      for (let x = 30; x < 52; x += 5) { const y = -10.5 - (x - 24) * .1; c.moveTo(x, y); c.lineTo(x + 1.5, y + 3); c.lineTo(x + 3, y); }
+      c.fill();
+      eye(c, 24, -17, 3.4);
+      c.fillStyle = k.b; poly(c, [6, 0, -12, 2, -6, -46 * f + 6]);
+    } },
+  { id: 'para', name: 'Parasaurolophus', meat: false, size: 1, speed: .8, b: '#ffd54f', d: '#e0aa1f', a: '#e64a19', o: '#5a3b00',
+    fact: 'Tenía una cresta hueca en la cabeza que sonaba como una trompeta para llamar a su manada.',
+    box: [-94, -112, 72, 2],
+    draw(c, k, s) {
+      c.fillStyle = k.d; limb(c, -10, -42, 16, 42, -s); limb(c, 30, -36, 10, 36, s * .8);
+      c.fillStyle = k.b; blob(c, [-30, -56, -88, -46, -94, -42, -30, -36]);
+      ell(c, 0, -46, 40, 24, -.2);
+      c.fillStyle = k.a; c.beginPath(); c.ellipse(-6, -58, 22, 8, -.2, 0, TAU); c.fill();
+      c.fillStyle = k.b; limb(c, -6, -42, 17, 42, s); limb(c, 32, -36, 10, 36, -s * .8);
+      blob(c, [26, -58, 44, -84, 62, -88, 70, -74, 50, -70, 40, -48]);
+      c.lineCap = 'round';
+      c.strokeStyle = k.o; c.lineWidth = 14; c.beginPath(); c.moveTo(56, -86); c.quadraticCurveTo(38, -108, 14, -104); c.stroke();
+      c.strokeStyle = k.a; c.lineWidth = 8; c.beginPath(); c.moveTo(56, -86); c.quadraticCurveTo(38, -108, 14, -104); c.stroke();
+      c.strokeStyle = k.o; c.lineWidth = 3.5; c.lineCap = 'butt';
+      eye(c, 56, -79, 4.5);
+      smile(c, 60, -72, 8);
+    } },
+  { id: 'spino', name: 'Espinosaurio', meat: true, size: 1.12, speed: .9, b: '#4fc3f7', d: '#2a95c4', a: '#ff8a65', o: '#0d3c55',
+    fact: 'Tenía una gran vela en la espalda y vivía cerca de los ríos. ¡Le encantaba pescar!',
+    box: [-112, -108, 92, 2],
+    draw(c, k, s) {
+      c.fillStyle = k.a; c.beginPath(); c.ellipse(-2, -64, 34, 40, -.12, Math.PI * 1.02, Math.PI * 1.98); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = '#d0603c'; c.lineWidth = 2.5;
+      for (let i = -24; i <= 22; i += 9) { c.beginPath(); c.moveTo(i, -62); c.lineTo(i * 1.1, -62 - 34 * Math.sqrt(Math.max(0, 1 - (i / 34) ** 2))); c.stroke(); }
+      c.strokeStyle = k.o; c.lineWidth = 3.5;
+      c.fillStyle = k.d; limb(c, -6, -42, 16, 42, -s);
+      c.fillStyle = k.b; blob(c, [-16, -66, -64, -56, -112, -40, -60, -42, -12, -36]);
+      ell(c, 4, -52, 36, 20, -.15);
+      c.fillStyle = '#c9ecfb'; c.beginPath(); c.ellipse(14, -44, 18, 9, -.3, 0, TAU); c.fill();
+      c.fillStyle = k.b; limb(c, 2, -42, 17, 42, s);
+      limb(c, 30, -52, 7, 16, .7);
+      blob(c, [24, -62, 40, -82, 90, -74, 90, -66, 44, -60]);
+      eye(c, 46, -74, 5);
+      smile(c, 58, -66, 22);
+    } },
+];
+
+/* ---------- five species found in Argentina ---------- */
+SPECIES.push(
+  { id: 'carno', name: 'Carnotaurus', meat: true, size: 1.02, speed: 1.3, b: '#d0694a', d: '#a54b30', a: '#f3c09b', o: '#4a1d10',
+    fact: 'Lo descubrieron en Chubut, Argentina. Su nombre quiere decir “toro carnívoro”, por los dos cuernos que tenía sobre los ojos.',
+    box: [-106, -124, 68, 2],
+    draw(c, k, s) {
+      c.fillStyle = k.d; limb(c, -4, -52, 13, 52, -s);
+      c.fillStyle = k.b; blob(c, [-10, -74, -60, -66, -106, -54, -58, -52, -8, -46]);
+      ell(c, 6, -62, 30, 19, -.25);
+      c.fillStyle = k.a; c.beginPath(); c.ellipse(14, -55, 15, 9, -.35, 0, TAU); c.fill();
+      dots(c, k.d, [-36, -66, 3, -22, -70, 3.2, -8, -76, 3.4, 6, -80, 3.2, 18, -78, 3, -50, -62, 2.6]);
+      c.fillStyle = k.b; limb(c, 6, -52, 14, 52, s);
+      limb(c, 30, -60, 4, 7, .5);
+      blob(c, [20, -72, 30, -92, 42, -90, 40, -64]);
+      c.fillStyle = k.d; poly(c, [46, -106, 54, -106, 52, -119]);
+      c.fillStyle = k.b; rrect(c, 30, -110, 34, 32, 11);
+      c.fillStyle = k.d; poly(c, [36, -108, 46, -108, 38, -123]);
+      c.fillStyle = '#fff'; c.beginPath(); for (let x = 46; x < 62; x += 6) { c.moveTo(x, -85); c.lineTo(x + 2.5, -81); c.lineTo(x + 5, -85); } c.fill();
+      c.beginPath(); c.moveTo(42, -85); c.lineTo(64, -86); c.stroke();
+      eye(c, 47, -97, 5.5);
+    } },
+  { id: 'giga', name: 'Giganotosaurus', meat: true, size: 1.12, speed: 1, b: '#78909c', d: '#546e7a', a: '#cfd8dc', o: '#263238',
+    fact: 'Lo encontró Rubén Carolini en Neuquén, Argentina. Fue uno de los dinosaurios carnívoros más grandes que se conocen.',
+    box: [-118, -122, 90, 2],
+    draw(c, k, s) {
+      c.fillStyle = k.d; limb(c, -6, -46, 17, 46, -s);
+      c.fillStyle = k.b; blob(c, [-14, -72, -64, -62, -118, -46, -62, -46, -12, -38]);
+      ell(c, 4, -57, 37, 25, -.3);
+      c.fillStyle = k.a; c.beginPath(); c.ellipse(16, -48, 18, 11, -.45, 0, TAU); c.fill();
+      c.strokeStyle = k.d; c.lineWidth = 4;
+      for (const x of [-30, -16, -2, 12]) { c.beginPath(); c.moveTo(x, -76 + Math.abs(x) * .3); c.lineTo(x - 4, -64 + Math.abs(x) * .25); c.stroke(); }
+      c.strokeStyle = k.o; c.lineWidth = 3.5;
+      c.fillStyle = k.b; limb(c, 4, -46, 18, 46, s);
+      limb(c, 32, -60, 8, 20, .9);
+      blob(c, [18, -74, 30, -96, 44, -92, 40, -62]);
+      rrect(c, 34, -92, 50, 11, 5);
+      c.fillStyle = '#fff'; c.beginPath(); for (let x = 40; x < 80; x += 7) { c.moveTo(x, -93); c.lineTo(x + 3, -87); c.lineTo(x + 6, -93); } c.fill();
+      c.fillStyle = k.b; rrect(c, 24, -118, 64, 28, 12);
+      c.fillStyle = k.d; ell(c, 46, -116, 9, 4);
+      eye(c, 48, -106, 5.5);
+    } },
+  { id: 'amarga', name: 'Amargasaurus', meat: false, size: 1, speed: .7, b: '#aed581', d: '#86b155', a: '#ffd18a', o: '#33491a',
+    fact: 'Vivió en Neuquén, Argentina. Tenía dos filas de espinas largas en el cuello. ¡Todavía no se sabe con seguridad para qué servían!',
+    box: [-94, -134, 86, 2],
+    draw(c, k, s) {
+      const spines = (col, dx) => {
+        c.fillStyle = col;
+        for (const [x, y, L] of [[62, -98, 30], [54, -90, 38], [46, -82, 42], [38, -74, 40], [30, -68, 34], [20, -66, 20], [6, -70, 12], [-10, -70, 9]])
+          poly(c, [x - 2.5 + dx, y, x + 2.5 + dx, y, x - L * .45 + dx, y - L]);
+      };
+      spines(k.d, 5);
+      c.fillStyle = k.d; limb(c, -24, -40, 14, 40, s); limb(c, 22, -38, 13, 38, -s);
+      c.fillStyle = k.b; blob(c, [-30, -56, -84, -38, -92, -32, -30, -36]);
+      ell(c, 0, -52, 36, 22, -.05);
+      blob(c, [18, -62, 40, -86, 58, -104, 70, -100, 52, -78, 32, -44]);
+      dots(c, k.d, [-14, -56, 3.5, 2, -62, 3, -20, -44, 3]);
+      limb(c, -18, -38, 15, 38, -s); limb(c, 26, -38, 14, 38, s);
+      ell(c, 72, -104, 13, 8, .25);
+      eye(c, 74, -107, 3.2);
+      spines(k.a, 0);
+    } },
+  { id: 'argen', name: 'Argentinosaurus', meat: false, size: .9, speed: .45, b: '#d7b98e', d: '#b08f60', a: '#efdcbc', o: '#4e3b1f',
+    fact: 'Es uno de los animales terrestres más grandes que se conocen. Sus fósiles se encontraron en Neuquén, Argentina.',
+    box: [-130, -156, 124, 2],
+    draw(c, k, s) {
+      c.fillStyle = k.d; limb(c, -30, -52, 18, 52, s); limb(c, 30, -52, 18, 52, -s);
+      c.fillStyle = k.b; blob(c, [-40, -66, -110, -46, -130, -38, -110, -42, -40, -46]);
+      ell(c, 0, -64, 50, 30, -.06);
+      blob(c, [28, -80, 60, -118, 92, -140, 104, -134, 70, -104, 44, -62]);
+      dots(c, k.a, [-26, -80, 5, -6, -86, 5.5, 14, -84, 4.5, -38, -70, 4, 56, -110, 3.5, 78, -126, 3]);
+      c.fillStyle = k.b; limb(c, -24, -50, 19, 50, -s); limb(c, 34, -50, 19, 50, s);
+      ell(c, 106, -140, 15, 9, .15);
+      eye(c, 108, -143, 3.5);
+      smile(c, 112, -136, 8);
+    } },
+  { id: 'mapu', name: 'Mapusaurus', meat: true, size: 1.08, speed: 1.05, b: '#9575cd', d: '#7155b0', a: '#d9cdf0', o: '#2e1f52',
+    fact: 'Lo encontraron en Neuquén, Argentina, junto con los huesos de por lo menos otros seis Mapusaurus.',
+    box: [-112, -118, 82, 2],
+    draw(c, k, s) {
+      c.fillStyle = k.d; limb(c, -4, -44, 15, 44, -s);
+      c.fillStyle = k.b; blob(c, [-12, -68, -60, -58, -112, -44, -58, -44, -10, -36]);
+      ell(c, 4, -53, 33, 22, -.3);
+      c.fillStyle = k.a; c.beginPath(); c.ellipse(15, -45, 16, 10, -.45, 0, TAU); c.fill();
+      dots(c, k.d, [-24, -64, 3.5, -10, -70, 3.5, 4, -72, 3.5, -40, -58, 3]);
+      c.fillStyle = k.b; limb(c, 4, -44, 16, 44, s);
+      limb(c, 30, -56, 7, 17, .85);
+      blob(c, [16, -70, 28, -92, 40, -88, 36, -58]);
+      rrect(c, 32, -88, 46, 10, 5);
+      c.fillStyle = '#fff'; c.beginPath(); for (let x = 38; x < 74; x += 7) { c.moveTo(x, -89); c.lineTo(x + 3, -83); c.lineTo(x + 6, -89); } c.fill();
+      c.fillStyle = k.b; rrect(c, 22, -112, 58, 26, 11);
+      c.fillStyle = k.a; for (const x of [56, 64, 72]) ell(c, x, -112, 3.5, 2.5);
+      eye(c, 42, -101, 5);
+    } },
+);
+/* who shared a time and place: only those can scare each other in the valley */
+const ECO = { trex: 'hellcreek', tri: 'hellcreek', anky: 'hellcreek', steg: 'morrison', brach: 'morrison', raptor: 'djadochta', ptera: 'solnhofen',
+  para: 'campania', spino: 'kemkem', carno: 'lacolonia', giga: 'candeleros', amarga: 'laamarga', argen: 'huincul', mapu: 'huincul' };
+SPECIES.forEach(sp => { sp.eco = ECO[sp.id]; });
+const BY_ID = Object.fromEntries(SPECIES.map(s => [s.id, s]));
+
+function drawSpecies(c, sp, swing, ph) {
+  c.lineWidth = 3.5; c.lineJoin = 'round'; c.strokeStyle = sp.o;
+  sp.draw(c, sp, swing, ph);
+}
+/* fit a species into a w×h box (for portrait + album) */
+function drawFit(c, sp, w, h, pad, swing, ph, box = sp.box) {
+  const [x0, y0, x1, y1] = box, bw = x1 - x0, bh = y1 - y0;
+  const sc = Math.min((w - pad * 2) / bw, (h - pad * 2) / bh);
+  c.save();
+  c.translate(w / 2 - (x0 + bw / 2) * sc, h / 2 - (y0 + bh / 2) * sc);
+  c.scale(sc, sc);
+  drawSpecies(c, sp, swing, ph);
+  c.restore();
+}
+
+/* ---------- state ---------- */
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem('valle-dinos') || '{}'); } catch { return {}; } },
+  set(v) { try { localStorage.setItem('valle-dinos', JSON.stringify(v)); } catch {} }
+};
+const saved = store.get();
+let found = new Set(Array.isArray(saved.found) ? saved.found.filter(id => BY_ID[id]) : []);
+let stars = Number.isFinite(saved.stars) ? saved.stars : 0;
+let soundOn = saved.sound !== false;
+let museoBest = saved.museo && typeof saved.museo === 'object' ? saved.museo : {};
+const save = () => store.set({ found: [...found], stars, sound: soundOn, museo: museoBest });
+
+/* ---------- canvas setup ---------- */
+const world = document.getElementById('world'), ctx = world.getContext('2d');
+const fxC = document.getElementById('fx'), fx = fxC.getContext('2d');
+let W = 0, H = 0, DPR = 1, horizon = 0, bg = null, unit = 1;
+let clouds = [], smoke = [], volcano = { x: 0, y: 0 };
+
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  for (const cv of [world, fxC]) { cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); }
+  horizon = Math.round(H * (W < 600 ? .30 : .34));
+  unit = Math.min(W, H) / 560;
+  buildScene();
+  if (!clouds.length) for (let i = 0; i < 5; i++) clouds.push({ x: Math.random() * W, y: 0, f: Math.random(), s: .6 + Math.random() * .7, v: 6 + Math.random() * 10 });
+  clouds.forEach(cl => cl.y = (H * .05) + cl.f * (horizon * .45));
+  dinos.forEach(clampDino);
+}
+
+function palm(c, x, y, h, r) {
+  c.lineJoin = 'round';
+  c.strokeStyle = '#4a3016'; c.lineWidth = 3;
+  const lean = (r() - .5) * h * .4;
+  for (let i = 0; i < 7; i++) {
+    const t = i / 7, px = x + lean * t * t, py = y - h * t;
+    c.fillStyle = i % 2 ? '#a0703c' : '#8b5e30';
+    c.beginPath(); c.ellipse(px, py - h / 14, h * .07 * (1 - t * .3), h / 13, 0, 0, TAU); c.fill(); c.stroke();
+  }
+  const tx = x + lean, ty = y - h;
+  for (let i = 0; i < 7; i++) {
+    const a = -Math.PI / 2 + (i - 3) * .55 + (r() - .5) * .2;
+    c.save(); c.translate(tx, ty); c.rotate(a + Math.PI / 2);
+    c.fillStyle = i % 2 ? '#3f9a3a' : '#2f7d32'; c.strokeStyle = '#1d4d1f';
+    c.beginPath(); c.ellipse(h * .32, 0, h * .34, h * .07, .25, 0, TAU); c.fill(); c.stroke();
+    c.restore();
+  }
+}
+function fern(c, x, y, s, r) {
+  c.strokeStyle = '#1d4d1f'; c.lineWidth = 2.5;
+  for (let i = 0; i < 6; i++) {
+    const a = -Math.PI / 2 + (i - 2.5) * .45;
+    c.save(); c.translate(x, y); c.rotate(a + Math.PI / 2);
+    c.fillStyle = i % 2 ? '#56b04a' : '#3f9a3a';
+    c.beginPath(); c.ellipse(s * .45, 0, s * .5, s * .13, 0, 0, TAU); c.fill(); c.stroke();
+    c.restore();
+  }
+}
+function rock(c, x, y, s) {
+  c.fillStyle = '#9e9e8e'; c.strokeStyle = '#55554a'; c.lineWidth = 3;
+  blob(c, [x - s, y, x - s * .7, y - s * .7, x, y - s * .9, x + s * .8, y - s * .5, x + s, y]);
+  c.fillStyle = '#c4c4b4'; c.beginPath(); c.ellipse(x - s * .2, y - s * .55, s * .3, s * .12, -.3, 0, TAU); c.fill();
+}
+
+function buildScene() {
+  bg = document.createElement('canvas'); bg.width = Math.round(W * DPR); bg.height = Math.round(H * DPR);
+  const c = bg.getContext('2d'); c.scale(DPR, DPR);
+  const r = mulberry(7);
+  // sky
+  let g = c.createLinearGradient(0, 0, 0, horizon);
+  g.addColorStop(0, '#7ccbf2'); g.addColorStop(1, '#dff4e4');
+  c.fillStyle = g; c.fillRect(0, 0, W, horizon + 2);
+  // sun
+  c.fillStyle = '#ffe27a'; c.beginPath(); c.arc(W * .12, horizon * .38, Math.min(W, H) * .06, 0, TAU); c.fill();
+  // far hills
+  c.fillStyle = '#9cc9a0';
+  c.beginPath(); c.moveTo(0, horizon);
+  for (let x = 0; x <= W + 40; x += 40) c.lineTo(x, horizon - 18 - Math.sin(x * .012) * 14 - Math.sin(x * .031) * 8);
+  c.lineTo(W, horizon); c.closePath(); c.fill();
+  // volcano
+  const vx = W * (W < 600 ? .7 : .74), vw = Math.max(170, W * .22), vh = Math.min(horizon * .78, vw * .8);
+  volcano = { x: vx, y: horizon - vh };
+  c.fillStyle = '#8d6e63'; c.strokeStyle = '#4e342e'; c.lineWidth = 3; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(vx - vw, horizon); c.lineTo(vx - vw * .16, horizon - vh); c.lineTo(vx + vw * .16, horizon - vh); c.lineTo(vx + vw, horizon); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#ff7043';
+  c.beginPath(); c.moveTo(vx - vw * .16, horizon - vh);
+  c.lineTo(vx + vw * .16, horizon - vh);
+  c.lineTo(vx + vw * .2, horizon - vh * .78); c.lineTo(vx + vw * .1, horizon - vh * .86);
+  c.lineTo(vx + vw * .04, horizon - vh * .62); c.lineTo(vx - vw * .04, horizon - vh * .84);
+  c.lineTo(vx - vw * .14, horizon - vh * .7); c.lineTo(vx - vw * .2, horizon - vh * .86);
+  c.closePath(); c.fill(); c.stroke();
+  // ground
+  g = c.createLinearGradient(0, horizon, 0, H);
+  g.addColorStop(0, '#a5d66b'); g.addColorStop(1, '#7cb342');
+  c.fillStyle = g; c.fillRect(0, horizon, W, H - horizon);
+  // grass patches
+  for (let i = 0; i < 26; i++) {
+    const x = r() * W, y = horizon + 20 + r() * (H - horizon);
+    c.fillStyle = r() > .5 ? 'rgba(255,255,255,.09)' : 'rgba(40,90,20,.08)';
+    c.beginPath(); c.ellipse(x, y, 40 + r() * 90, 12 + r() * 20, 0, 0, TAU); c.fill();
+  }
+  // river
+  const riv = new Path2D();
+  const rx0 = W * .22;
+  riv.moveTo(rx0, horizon - 2);
+  riv.bezierCurveTo(W * .05, horizon + (H - horizon) * .35, W * .55, horizon + (H - horizon) * .5, W * .42, H + 10);
+  c.lineCap = 'round';
+  c.strokeStyle = '#e8d59a'; c.lineWidth = Math.max(46, W * .07); c.stroke(riv);
+  c.strokeStyle = '#4fb6e8'; c.lineWidth = Math.max(32, W * .05); c.stroke(riv);
+  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 4; c.setLineDash([18, 26]); c.stroke(riv); c.setLineDash([]);
+  c.lineCap = 'butt';
+  // grass tufts
+  c.strokeStyle = '#4f8f2a'; c.lineWidth = 2.5;
+  for (let i = 0; i < 60; i++) {
+    const x = r() * W, y = horizon + 14 + r() * (H - horizon - 10);
+    c.beginPath(); c.moveTo(x - 5, y - 9); c.lineTo(x, y); c.lineTo(x + 1, y - 12); c.moveTo(x, y); c.lineTo(x + 6, y - 8); c.stroke();
+  }
+  // flowers
+  for (let i = 0; i < 18; i++) {
+    const x = r() * W, y = horizon + 30 + r() * (H - horizon - 30);
+    c.fillStyle = ['#fff', '#ffd54f', '#f48fb1'][i % 3];
+    c.beginPath(); c.arc(x, y, 3.5, 0, TAU); c.fill();
+  }
+  // nest with eggs
+  const nx = W * .86, ny = H * .9;
+  c.fillStyle = '#a1774a'; c.strokeStyle = '#5d4122'; c.lineWidth = 3;
+  c.beginPath(); c.ellipse(nx, ny, 34 * unit + 10, 12 * unit + 4, 0, 0, TAU); c.fill(); c.stroke();
+  c.fillStyle = IVORY; c.strokeStyle = '#8a7a5a';
+  for (let i = -1; i <= 1; i++) { c.beginPath(); c.ellipse(nx + i * (14 * unit + 4), ny - 10 * unit - 4, 8 * unit + 3, 11 * unit + 4, 0, 0, TAU); c.fill(); c.stroke(); dots(c, '#c8b37e', [nx + i * (14 * unit + 4) - 2, ny - 12 * unit - 6, 2]); }
+  // rocks
+  rock(c, W * .55, horizon + 26, 16 * unit + 6);
+  rock(c, W * .08, H * .78, 22 * unit + 8);
+  // trees along the horizon and edges
+  const ts = Math.max(90, horizon * .55);
+  palm(c, W * .04, horizon + 8, ts, r);
+  palm(c, W * .36, horizon + 4, ts * .8, r);
+  palm(c, W * .95, horizon + 10, ts * 1.05, r);
+  if (W > 700) { palm(c, W * .5, horizon + 2, ts * .7, r); palm(c, W * .9, horizon + 6, ts * .75, r); }
+  fern(c, W * .02, H - 4, 60 * unit + 20, r);
+  fern(c, W * .98, H * .62, 50 * unit + 18, r);
+  fern(c, W * .3, horizon + 14, 34 * unit + 10, r);
+  fern(c, W * .64, horizon + 16, 34 * unit + 10, r);
+}
+
+/* ---------- dinos ---------- */
+let dinos = [];
+const area = () => ({ x0: 30, x1: W - 30, y0: horizon + 40 + unit * 30, y1: H - 24 });
+const skyArea = () => ({ x0: 30, x1: W - 30, y0: Math.max(H * .14, 110), y1: horizon + (H - horizon) * .35 });
+const depth = y => .72 + .5 * Math.max(0, Math.min(1, (y - horizon) / (H - horizon)));
+const rand = (a, b) => a + Math.random() * (b - a);
+
+function scaleOf(d) {
+  const dep = d.sp.fly ? 1 : depth(d.y);
+  return unit * d.sp.size * dep * .95;
+}
+function randomTarget(d) {
+  const A = d.sp.fly ? skyArea() : area();
+  d.tx = rand(A.x0, A.x1); d.ty = rand(A.y0, A.y1);
+}
+function clampDino(d) {
+  const A = d.sp.fly ? skyArea() : area();
+  if (!d.leaving) { d.ty = Math.min(A.y1, Math.max(A.y0, d.ty)); d.tx = Math.min(A.x1, Math.max(A.x0, d.tx)); }
+  if (!d.leaving && d.x > -50 && d.x < W + 50) d.y = Math.min(A.y1, Math.max(A.y0, d.y));
+}
+function makeDino(sp, onScreen) {
+  const d = { sp, x: 0, y: 0, tx: 0, ty: 0, dir: 1, ph: Math.random() * TAU, state: 'walk', timer: 0,
+    life: rand(16, 32), leaving: false, run: 1, bubble: null, cool: rand(2, 5) };
+  const A = sp.fly ? skyArea() : area();
+  if (onScreen) { d.x = rand(A.x0 + 40, A.x1 - 40); d.y = rand(A.y0, A.y1); d.state = 'idle'; d.timer = rand(.2, 2); }
+  else { const left = Math.random() < .5; d.x = left ? -90 : W + 90; d.y = rand(A.y0, A.y1); }
+  randomTarget(d);
+  d.dir = d.tx >= d.x ? 1 : -1;
+  return d;
+}
+function maxDinos() { return W < 600 ? 5 : W < 1000 ? 6 : 7; }
+function pickSpecies() {
+  const present = new Set(dinos.map(d => d.sp.id));
+  let pool = SPECIES.filter(s => !present.has(s.id));
+  const fresh = pool.filter(s => !found.has(s.id));
+  if (fresh.length && Math.random() < .7) pool = fresh;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function populate() {
+  dinos = [];
+  const n = maxDinos();
+  for (let i = 0; i < n; i++) { const sp = pickSpecies(); if (sp) dinos.push(makeDino(sp, true)); }
+}
+function say(d, text, dur = 1.8) { d.bubble = { text, t: dur }; }
+
+const HELLO = ['¡Hola!', '¿Jugamos?', '♥', '¡Amigo!'];
+function update(dt) {
+  for (const d of dinos) {
+    d.life -= dt; d.cool -= dt;
+    if (d.bubble && (d.bubble.t -= dt) <= 0) d.bubble = null;
+    const sp = d.sp;
+    if (d.state === 'walk') {
+      const dx = d.tx - d.x, dy = d.ty - d.y, dist = Math.hypot(dx, dy);
+      const v = 42 * unit * sp.speed * d.run * (sp.fly ? 1.2 : depth(d.y));
+      if (dist < 4) {
+        d.run = 1;
+        if (d.leaving) { d.gone = true; continue; }
+        d.state = 'idle'; d.timer = rand(1, 3.5);
+        if (!sp.fly && Math.random() < .35) { d.state = 'eat'; d.timer = 2.2; say(d, sp.meat ? '¡GRRR!' : 'ñam ñam'); }
+      } else {
+        const step = Math.min(dist, v * dt);
+        d.x += dx / dist * step; d.y += dy / dist * step;
+        if (Math.abs(dx) > 2) d.dir = dx > 0 ? 1 : -1;
+        d.ph += dt * (sp.fly ? 7 : 5.5 * sp.speed * d.run + 2);
+      }
+    } else {
+      if (sp.fly) d.ph += dt * 4;
+      d.timer -= dt;
+      if (d.timer <= 0) {
+        d.state = 'walk';
+        if (d.life <= 0) { d.leaving = true; d.tx = d.x < W / 2 ? -120 : W + 120; d.ty = d.y; }
+        else randomTarget(d);
+      }
+    }
+  }
+  // remove dinos that walked away and invite a new one
+  if (dinos.some(d => d.gone)) {
+    dinos = dinos.filter(d => !d.gone);
+  }
+  if (dinos.length < maxDinos() && Math.random() < dt * .6) { const sp = pickSpecies(); if (sp) dinos.push(makeDino(sp, false)); }
+
+  // friendly (and not so friendly) encounters
+  for (let i = 0; i < dinos.length; i++) for (let j = i + 1; j < dinos.length; j++) {
+    const a = dinos[i], b = dinos[j];
+    if (a.sp.fly || b.sp.fly || a.leaving || b.leaving || a.cool > 0 || b.cool > 0) continue;
+    if (a.state === 'eat' || b.state === 'eat') continue;
+    const reach = 70 * unit;
+    if (Math.abs(a.x - b.x) > reach || Math.abs(a.y - b.y) > reach * .45) continue;
+    a.cool = b.cool = rand(8, 14);
+    const hunter = a.sp.meat ? a : b.sp.meat ? b : null, prey = hunter === a ? b : a;
+    if (hunter && !(a.sp.meat && b.sp.meat) && a.sp.eco === b.sp.eco) {
+      say(hunter, '¡GRRR!'); hunter.state = 'idle'; hunter.timer = 1.4; hunter.dir = prey.x > hunter.x ? 1 : -1;
+      say(prey, '¡Uy!'); prey.state = 'walk'; prey.run = 2.4;
+      const A = area(); prey.tx = Math.min(A.x1, Math.max(A.x0, prey.x + (prey.x > hunter.x ? 1 : -1) * 220 * unit)); prey.ty = rand(A.y0, A.y1);
+    } else {
+      for (const d of [a, b]) { d.state = 'idle'; d.timer = 2.2; }
+      a.dir = b.x > a.x ? 1 : -1; b.dir = -a.dir;
+      say(a, HELLO[Math.floor(Math.random() * HELLO.length)]); setTimeout(() => say(b, Math.random() < .5 ? '♥' : '¡Hola!'), 500);
+    }
+  }
+  // clouds & volcano smoke
+  for (const cl of clouds) { cl.x += cl.v * dt; if (cl.x > W + 120) cl.x = -120; }
+  if (Math.random() < dt * 1.5) smoke.push({ x: volcano.x + rand(-8, 8), y: volcano.y, r: 8, a: .55 });
+  smoke.forEach(p => { p.y -= 14 * dt; p.x += 6 * dt; p.r += 7 * dt; p.a -= .09 * dt; });
+  smoke = smoke.filter(p => p.a > 0);
+}
+
+/* ---------- rendering ---------- */
+let selected = null, frozen = false, clock = 0;
+function cloud(c, x, y, s) {
+  c.fillStyle = 'rgba(255,255,255,.92)';
+  [[0, 0, 26], [24, -10, 22], [48, 0, 24], [22, 8, 22]].forEach(([dx, dy, r]) => { c.beginPath(); c.arc(x + dx * s, y + dy * s, r * s, 0, TAU); c.fill(); });
+}
+function bubble(c, x, y, text) {
+  c.font = `600 ${Math.round(15 + unit * 3)}px ${getComputedStyle(document.body).fontFamily}`;
+  const w = c.measureText(text).width + 22, h = 30 + unit * 3;
+  c.fillStyle = '#fff'; c.strokeStyle = '#23361f'; c.lineWidth = 2.5;
+  rrect(c, x - w / 2, y - h - 10, w, h, h / 2);
+  c.beginPath(); c.moveTo(x - 7, y - 11.5); c.lineTo(x, y - 1); c.lineTo(x + 7, y - 11.5); c.fill();
+  c.beginPath(); c.moveTo(x - 7, y - 10); c.lineTo(x, y - 1); c.lineTo(x + 7, y - 10); c.stroke();
+  c.fillStyle = text === '♥' ? '#e2445c' : '#23361f'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(text, x, y - 10 - h / 2 + 1);
+}
+function render() {
+  const c = ctx;
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  c.drawImage(bg, 0, 0, W, H);
+  for (const p of smoke) { c.fillStyle = `rgba(120,110,105,${p.a})`; c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill(); }
+  for (const cl of clouds) cloud(c, cl.x, cl.y, cl.s * (unit * .8 + .4));
+  // river shimmer
+  const order = [...dinos].sort((a, b) => (a.sp.fly - b.sp.fly) || (a.y - b.y));
+  for (const d of order) {
+    const sc = scaleOf(d);
+    if (!d.sp.fly) {
+      c.fillStyle = 'rgba(30,60,20,.22)';
+      c.beginPath(); c.ellipse(d.x, d.y + 2, (d.sp.box[2] - d.sp.box[0]) * sc * .38, 7 * sc + 2, 0, 0, TAU); c.fill();
+    }
+    if (d === selected) {
+      c.fillStyle = 'rgba(255,201,60,.55)';
+      c.beginPath(); c.ellipse(d.x, d.y + (d.sp.fly ? 30 * sc : 2), (d.sp.box[2] - d.sp.box[0]) * sc * .6, 18 * sc + 4, 0, 0, TAU); c.fill();
+    }
+    const walking = d.state === 'walk' && !d.sp.fly;
+    const swing = walking ? Math.sin(d.ph) * .45 : 0;
+    const bob = walking ? -Math.abs(Math.sin(d.ph)) * 2.5 : (d.state === 'eat' ? Math.sin(clock * 8) * 2 : 0);
+    c.save(); c.translate(d.x, d.y); c.scale(d.dir * sc, sc); c.translate(0, bob);
+    drawSpecies(c, d.sp, swing, d.sp.fly ? d.ph : 0);
+    c.restore();
+  }
+  for (const d of order) if (d.bubble && d.x > 0 && d.x < W) {
+    const sc = scaleOf(d);
+    const headX = d.x + d.dir * d.sp.box[2] * sc * .55;
+    bubble(c, Math.min(W - 60, Math.max(60, headX)), d.y + d.sp.box[1] * sc - 4, d.bubble.text);
+  }
+}
+
+/* ---------- confetti stars ---------- */
+let parts = [];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function burst(x, y, n = 40) {
+  const cols = ['#ffc93c', '#ff8a65', '#7cd36a', '#5fc6f5', '#f48fb1'];
+  for (let i = 0; i < (reduced ? 10 : n); i++) {
+    const a = Math.random() * TAU, v = rand(160, 460);
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 220, r: rand(7, 14), rot: Math.random() * TAU, vr: rand(-6, 6), t: rand(1.2, 2), c: cols[i % cols.length] });
+  }
+}
+function star(c, r) {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * .45 : r, a = -Math.PI / 2 + i * Math.PI / 5; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  c.closePath(); c.fill();
+}
+function renderFx(dt) {
+  fx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  fx.clearRect(0, 0, W, H);
+  for (const p of parts) {
+    p.t -= dt; p.vy += 600 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+    fx.save(); fx.globalAlpha = Math.max(0, Math.min(1, p.t)); fx.translate(p.x, p.y); fx.rotate(p.rot); fx.fillStyle = p.c; star(fx, p.r); fx.restore();
+  }
+  parts = parts.filter(p => p.t > 0 && p.y < H + 40);
+}
+
+/* ---------- sound + voice ---------- */
+let actx = null;
+function tone(freq, start, dur, type = 'sine', vol = .18) {
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + start;
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + .05);
+  } catch {}
+}
+const sfx = {
+  tap() { tone(520, 0, .12, 'triangle'); tone(780, .06, .12, 'triangle'); },
+  right() { [523, 659, 784, 1046].forEach((f, i) => tone(f, i * .09, .25, 'triangle', .2)); },
+  wrong() { tone(220, 0, .18, 'square', .08); tone(180, .14, .25, 'square', .08); },
+};
+let voice = null;
+function pickVoice() {
+  try {
+    const vs = speechSynthesis.getVoices();
+    voice = vs.find(v => /^es[-_](AR|419|MX|US)/i.test(v.lang)) || vs.find(v => /^es/i.test(v.lang)) || null;
+  } catch {}
+}
+try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch {}
+function speak(text) {
+  if (!soundOn) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = voice ? voice.lang : 'es-ES'; if (voice) u.voice = voice; u.rate = .9; u.pitch = 1.15;
+    speechSynthesis.speak(u);
+  } catch {}
+}
+
+const SPK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const MUTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const soundBtn = document.getElementById('sound');
+function paintSound() {
+  soundBtn.innerHTML = soundOn ? SPK : MUTE;
+  soundBtn.setAttribute('aria-pressed', String(soundOn));
+  soundBtn.setAttribute('aria-label', soundOn ? 'Apagar sonido' : 'Prender sonido');
+}
+soundBtn.addEventListener('click', () => { soundOn = !soundOn; if (!soundOn) try { speechSynthesis.cancel(); } catch {} paintSound(); save(); });
+
+/* ---------- album + stars ---------- */
+const albumEl = document.getElementById('album'), starsEl = document.getElementById('stars');
+function paintAlbum(newId) {
+  albumEl.innerHTML = '';
+  for (const sp of SPECIES) {
+    const slot = document.createElement('div'); slot.className = 'slot' + (sp.id === newId ? ' new' : '');
+    const has = found.has(sp.id);
+    slot.title = has ? sp.name : '¿?';
+    slot.setAttribute('aria-label', has ? sp.name : 'Dinosaurio sin descubrir');
+    const cv = document.createElement('canvas'); cv.width = 80; cv.height = 80;
+    const c = cv.getContext('2d');
+    drawFit(c, sp, 80, 80, 6, 0, 1.2);
+    if (!has) {
+      c.globalCompositeOperation = 'source-in'; c.fillStyle = 'rgba(47,72,40,.45)'; c.fillRect(0, 0, 80, 80);
+      c.globalCompositeOperation = 'source-over'; c.fillStyle = '#23361f'; c.font = '700 30px ' + getComputedStyle(document.body).fontFamily;
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 40, 44);
+    }
+    slot.appendChild(cv); albumEl.appendChild(slot);
+  }
+  starsEl.textContent = stars;
+}
+
+/* ---------- quiz ---------- */
+const quiz = document.getElementById('quiz'), optsEl = document.getElementById('options'), msg = document.getElementById('msg');
+const ask = document.getElementById('ask'), result = document.getElementById('result');
+const portrait = document.getElementById('portrait'), pctx = portrait.getContext('2d');
+const hint = document.getElementById('hint');
+let quizSp = null, tries = 0, solved = false;
+
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function openQuiz(d) {
+  selected = d; frozen = true; quizSp = d.sp; tries = 0; solved = false;
+  hint.hidden = true;
+  const others = shuffle(SPECIES.filter(s => s !== d.sp)).slice(0, 2);
+  const options = shuffle([d.sp, ...others]);
+  optsEl.innerHTML = '';
+  for (const sp of options) {
+    const row = document.createElement('div'); row.className = 'opt';
+    const b = document.createElement('button'); b.className = 'answer'; b.textContent = sp.name; b.id = 'opt-' + sp.id;
+    b.addEventListener('click', () => choose(sp, b));
+    const s = document.createElement('button'); s.className = 'iconbtn say'; s.innerHTML = SPK; s.setAttribute('aria-label', 'Escuchar ' + sp.name);
+    s.addEventListener('click', () => speak(sp.name));
+    row.append(b, s); optsEl.appendChild(row);
+  }
+  msg.textContent = 'Elegí el nombre correcto'; msg.className = 'msg';
+  ask.hidden = false; result.hidden = true; document.getElementById('to-museum').hidden = true;
+  document.getElementById('q-title').textContent = '¿Qué dinosaurio es?';
+  quiz.hidden = false;
+  sfx.tap(); speak('¿Qué dinosaurio es?');
+  setTimeout(() => optsEl.querySelector('.answer')?.focus({ preventScroll: true }), 50);
+}
+function choose(sp, btn) {
+  if (solved || btn.classList.contains('wrong')) return;
+  if (sp === quizSp) {
+    solved = true;
+    btn.classList.add('right');
+    optsEl.querySelectorAll('.answer').forEach(b => { if (b !== btn) b.classList.add('dim'); });
+    const first = !found.has(sp.id);
+    const earned = tries === 0 ? 3 : tries === 1 ? 2 : 1;
+    stars += earned; found.add(sp.id); save();
+    paintAlbum(first ? sp.id : null);
+    sfx.right();
+    const r = btn.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 46);
+    document.getElementById('q-title').textContent = sp.name;
+    document.getElementById('yay').textContent = (tries === 0 ? '¡Muy bien!' : '¡Lo lograste!') + ' +' + earned + (earned === 1 ? ' estrella' : ' estrellas');
+    document.getElementById('fact').textContent = sp.fact;
+    document.getElementById('to-museum').hidden = !MUSEO_BY[sp.id];
+    setTimeout(() => { ask.hidden = true; result.hidden = false; document.getElementById('next').focus({ preventScroll: true }); }, 700);
+    speak('¡Muy bien! Es un ' + sp.name + '. ' + sp.fact);
+  } else {
+    tries++;
+    btn.classList.add('wrong'); btn.disabled = true;
+    msg.textContent = '¡Casi! Probá otra vez'; msg.className = 'msg tryagain';
+    sfx.wrong(); speak('¡Casi! Probá otra vez');
+  }
+}
+function closeQuiz() {
+  quiz.hidden = true; frozen = false;
+  if (selected) { selected.cool = 3; if (solved) say(selected, '♥', 2); }
+  selected = null;
+  try { speechSynthesis.cancel(); } catch {}
+  if (found.size === SPECIES.length && solved) showWin();
+}
+document.getElementById('close').addEventListener('click', closeQuiz);
+document.getElementById('next').addEventListener('click', closeQuiz);
+quiz.addEventListener('click', e => { if (e.target === quiz) closeQuiz(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !quiz.hidden) closeQuiz(); });
+
+const win = document.getElementById('win');
+function showWin() {
+  document.getElementById('win-stars').textContent = 'Juntaste ' + stars + ' estrellas.';
+  win.hidden = false; frozen = true;
+  sfx.right(); burst(W / 2, H / 2, 90); setTimeout(() => burst(W * .3, H * .4, 50), 400); setTimeout(() => burst(W * .7, H * .4, 50), 800);
+  speak('¡Descubriste todos los dinosaurios!');
+}
+document.getElementById('again').addEventListener('click', () => {
+  found.clear(); stars = 0; museoBest = {}; save(); paintAlbum(); win.hidden = true; frozen = false; populate();
+});
+
+/* ---------- tapping the map ---------- */
+function hitTest(px, py) {
+  const order = [...dinos].sort((a, b) => (a.sp.fly - b.sp.fly) || (a.y - b.y)).reverse();
+  let best = null, bestD = Infinity;
+  for (const d of order) {
+    const sc = scaleOf(d), [x0, y0, x1, y1] = d.sp.box;
+    const lx = (px - d.x) / sc * d.dir, ly = (py - d.y) / sc;
+    const pad = 22 / sc;
+    if (lx >= x0 - pad && lx <= x1 + pad && ly >= y0 - pad && ly <= y1 + pad) {
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      const dd = Math.hypot(lx - cx, ly - cy) * sc;
+      if (dd < bestD) { bestD = dd; best = d; }
+    }
+  }
+  return best;
+}
+world.addEventListener('pointerdown', e => {
+  if (frozen) return;
+  try { actx && actx.state === 'suspended' && actx.resume(); } catch {}
+  const d = hitTest(e.clientX, e.clientY);
+  if (d) openQuiz(d);
+});
+
+/* ---------- Museo de Dinosaurios: contenido ---------- */
+/* Fechas y tamaños aproximados. "sabemos" = datos comprobados; "creen" = hipótesis científicas. */
+const MUSEO = [
+  { id: 'trex', name: 'Tiranosaurio Rex', sci: 'Tyrannosaurus rex', cat: 'mundo', diet: 'carnivoro', dietTxt: 'Comía carne.',
+    era: 'Hace unos 68 a 66 millones de años', period: 'Al final del período Cretácico',
+    size: 12, sizeTxt: 'Unos 12 metros de largo: como un colectivo', place: 'América del Norte (Estados Unidos y Canadá)', placeShort: 'América del Norte', ar: false,
+    hab: 'hellcreek', egg: 'long', head: [18, -116, 78, -70], feat: { box: [18, -118, 78, -66], label: 'Su cabeza enorme, con dientes del tamaño de una banana.' },
+    como: 'Caminaba en dos patas grandes y fuertes. Tenía una cabeza enorme y dientes gruesos, del tamaño de una banana. Sus brazos eran cortitos, con solo dos dedos. Su cola larga lo ayudaba a mantener el equilibrio.',
+    desc: { year: '1902', where: 'Hell Creek, Montana (Estados Unidos)', who: 'Barnum Brown', what: 'Huesos de un esqueleto grande, con partes de la cabeza y de las patas.',
+      how: 'En 1905 el científico Henry Fairfield Osborn le puso el nombre Tyrannosaurus rex. Hoy se conocen muchos esqueletos. Para armarlos, se unen los huesos con soportes de metal, y las partes que faltan se copian de otros esqueletos.' },
+    comida: 'Comía carne. Era uno de los grandes cazadores de su época. Seguramente también comía animales que ya estaban muertos. Su mordida era fortísima: ¡podía romper huesos!',
+    sabemos: ['Nacía de un huevo, como todos los dinosaurios.', 'Todavía no se encontraron huevos que sepamos con seguridad que son de Tiranosaurio.', 'Crecía muy rápido. Lo saben porque sus huesos tienen anillos, como los troncos de los árboles.'],
+    creen: ['Sus huevos probablemente eran alargados, como los de otros dinosaurios carnívoros parecidos.', 'Quizás las crías tenían plumitas.'],
+    nestCap: 'Ilustración imaginada: todavía no se encontraron huevos de Tiranosaurio.',
+    curio: ['Su nombre quiere decir “rey de los lagartos tiranos”.', 'Uno de sus esqueletos más completos se llama Sue y está en un museo de Chicago.', 'Tenía muy buen olfato.', 'Sus parientes vivos más cercanos son las aves.'],
+    mundo: 'Vivía en llanuras con ríos, bosques y plantas con flores. El clima era cálido. En el mismo lugar vivían el Triceratops y el Ankylosaurus, además de tortugas, cocodrilos y pequeños mamíferos.',
+    quiz: [
+      { q: '¿Qué comía el Tiranosaurio Rex?', o: ['Carne', 'Plantas', 'Solo frutas'], why: 'Era carnívoro: comía carne.' },
+      { q: '¿Cómo eran sus brazos?', o: ['Cortitos', 'Larguísimos', 'No tenía brazos'], why: 'Sus brazos eran muy cortos, con solo dos dedos.' },
+      { q: '¿Dónde vivía?', o: ['En América del Norte', 'En Argentina', 'En Egipto'], why: 'Sus fósiles se encontraron en América del Norte.' }] },
+
+  { id: 'tri', name: 'Triceratops', sci: 'Triceratops horridus', cat: 'mundo', diet: 'herbivoro', dietTxt: 'Comía plantas.',
+    era: 'Hace unos 68 a 66 millones de años', period: 'Al final del período Cretácico',
+    size: 9, sizeTxt: 'Unos 8 a 9 metros de largo: como un camión', place: 'América del Norte (Estados Unidos y Canadá)', placeShort: 'América del Norte', ar: false,
+    hab: 'hellcreek', egg: 'long', head: [24, -94, 98, -20], feat: { box: [20, -96, 98, -20], label: 'Sus tres cuernos y su gran escudo de hueso.' },
+    como: 'Caminaba en cuatro patas fuertes. Tenía tres cuernos: dos largos sobre los ojos y uno corto sobre la nariz. Detrás de la cabeza tenía un gran escudo de hueso. Su boca terminaba en un pico, como el de un loro.',
+    desc: { year: '1887 y 1889', where: 'Cerca de Denver, Colorado, y en Wyoming (Estados Unidos)', who: 'Othniel Charles Marsh', what: 'Primero encontraron dos cuernos. Marsh pensó que eran de un bisonte gigante.',
+      how: 'Después apareció un cráneo en Wyoming y Marsh se dio cuenta de que era un dinosaurio. En 1889 lo llamó Triceratops. Se encontraron muchísimos cráneos, y con huesos de varios animales se armaron esqueletos completos.' },
+    comida: 'Comía plantas: helechos, palmeras chicas y otras plantas bajas. Con su pico cortaba las hojas y con sus muchos dientes las trituraba. Con sus cuernos podía defenderse de los cazadores.',
+    sabemos: ['Nacía de un huevo, como todos los dinosaurios.', 'No se encontraron huevos de Triceratops.', 'Sí se encontraron huevos de un pariente más chico, el Protoceratops, en Mongolia.', 'Se encontraron cráneos de Triceratops jóvenes: tenían los cuernos cortitos.'],
+    creen: ['Quizás sus huevos tenían la cáscara blanda, como los del Protoceratops.'],
+    nestCap: 'Ilustración imaginada, basada en los huevos de su pariente, el Protoceratops.',
+    curio: ['Su nombre quiere decir “cara con tres cuernos”.', 'Su cabeza era de las más grandes de todos los animales terrestres: ¡más de 2 metros!', 'Vivió en la misma época y en el mismo lugar que el Tiranosaurio Rex.', 'Es uno de los dinosaurios de los que más fósiles se encontraron en América del Norte.'],
+    mundo: 'Vivía en llanuras con ríos, bosques y plantas con flores. El clima era cálido. Allí también vivían el Tiranosaurio Rex y el Ankylosaurus.',
+    quiz: [
+      { q: '¿Cuántos cuernos tenía el Triceratops?', o: ['Tres', 'Uno', 'Cinco'], why: 'Su nombre quiere decir “cara con tres cuernos”.' },
+      { q: '¿Qué comía?', o: ['Plantas', 'Carne', 'Peces'], why: 'Era herbívoro: comía plantas.' },
+      { q: '¿Qué tenía detrás de la cabeza?', o: ['Un escudo de hueso', 'Alas', 'Una vela'], why: 'Tenía un gran escudo de hueso.' }] },
+
+  { id: 'spino', name: 'Espinosaurio', sci: 'Spinosaurus aegyptiacus', cat: 'mundo', diet: 'piscivoro', dietTxt: 'Comía sobre todo peces. Era carnívoro.',
+    era: 'Hace unos 95 millones de años', period: 'Período Cretácico',
+    size: 14, sizeTxt: 'Unos 14 metros de largo (algunos cálculos dicen 15): más largo que un colectivo', place: 'Norte de África (Egipto y Marruecos)', placeShort: 'Egipto y Marruecos', ar: false,
+    hab: 'kemkem', egg: 'long', head: [22, -86, 94, -56], feat: { box: [-40, -108, 94, -36], label: 'Su vela en la espalda y su hocico como de cocodrilo.' },
+    como: 'Tenía una vela enorme en la espalda, sostenida por espinas de hueso. Su hocico era largo y finito, como el de un cocodrilo, con dientes en forma de cono para agarrar peces resbalosos. Sus brazos eran fuertes, con garras grandes.',
+    desc: { year: '1912', where: 'Oasis de Bahariya, en el desierto de Egipto', who: 'Lo encontró Richard Markgraf y lo estudió Ernst Stromer', what: 'Huesos de la mandíbula, dientes y las espinas de la vela.',
+      how: 'Stromer lo describió en 1915 y lo guardó en un museo de Múnich, Alemania. En 1944, durante la Segunda Guerra Mundial, una bomba destruyó esos fósiles. Por suerte quedaron sus dibujos y fotos. Hace pocos años se encontraron nuevos fósiles en Marruecos que ayudaron a reconstruirlo.' },
+    comida: 'Comía sobre todo peces, ¡algunos gigantes! Pasaba mucho tiempo en los ríos. Quizás también comía otros animales.',
+    sabemos: ['Nacía de un huevo, como todos los dinosaurios.', 'Todavía no se encontraron huevos de Espinosaurio.', 'En Marruecos se encontró un huesito del pie de un Espinosaurio joven.'],
+    creen: ['Probablemente ponía sus huevos en tierra firme, como los demás dinosaurios.'],
+    nestCap: 'Ilustración imaginada: todavía no se encontraron huevos de Espinosaurio.',
+    curio: ['Es uno de los dinosaurios carnívoros más largos que se conocen.', 'Las espinas de su vela podían medir más de un metro y medio.', 'Algunos científicos creen que nadaba usando la cola como un remo. Otros todavía lo discuten.', 'Sus primeros fósiles se perdieron en una guerra, pero se guardaron los dibujos.'],
+    mundo: 'Vivía en una zona con ríos enormes, pantanos y manglares, ¡donde hoy está el desierto del Sahara! En el agua había peces gigantes, como un pez sierra enorme, y también cocodrilos.',
+    quiz: [
+      { q: '¿Qué tenía en la espalda?', o: ['Una vela', 'Alas', 'Un caparazón'], why: 'Tenía una gran vela sostenida por espinas de hueso.' },
+      { q: '¿Qué comía sobre todo?', o: ['Peces', 'Hojas', 'Frutas'], why: 'Era piscívoro: comía sobre todo peces.' },
+      { q: '¿Dónde se encontraron sus primeros fósiles?', o: ['En Egipto', 'En Argentina', 'En Alemania'], why: 'Los encontraron en el desierto de Egipto, en 1912.' }] },
+
+  { id: 'anky', name: 'Anquilosaurio', sci: 'Ankylosaurus magniventris', cat: 'mundo', diet: 'herbivoro', dietTxt: 'Comía plantas bajas.',
+    era: 'Hace unos 68 a 66 millones de años', period: 'Al final del período Cretácico',
+    size: 7, sizeTxt: 'Unos 6 a 8 metros de largo: como dos autos en fila', place: 'América del Norte (Estados Unidos y Canadá)', placeShort: 'América del Norte', ar: false,
+    hab: 'hellcreek', egg: 'long', head: [34, -40, 72, -8], feat: { box: [-106, -54, -30, 0], label: 'Su cola, que terminaba en una gran bola de hueso.' },
+    como: 'Era bajito y ancho, con patas cortas y fuertes. Tenía la espalda cubierta de placas de hueso, como una armadura. Su cola terminaba en una gran bola de hueso, como un mazo.',
+    desc: { year: '1906', where: 'Montana (Estados Unidos)', who: 'Barnum Brown', what: 'Parte de la cabeza, huesos de la espalda y placas de su armadura.',
+      how: 'En 1908 Barnum Brown le puso el nombre Ankylosaurus. Nunca se encontró un esqueleto completo. Por eso, para dibujarlo entero, los científicos lo comparan con sus parientes, que sí tienen esqueletos más completos.' },
+    comida: 'Comía plantas bajas, como helechos y arbustos. Tenía dientes chiquitos con forma de hoja. ¡Para comer no necesitaba correr, porque las plantas no se escapan!',
+    sabemos: ['Nacía de un huevo, como todos los dinosaurios.', 'No se encontraron huevos de Ankylosaurus.', 'De un pariente, el Pinacosaurus, se encontraron grupos de crías en Mongolia.'],
+    creen: ['Quizás las crías nacían con la armadura muy finita, y se les ponía más dura al crecer.'],
+    nestCap: 'Ilustración imaginada: no se encontraron huevos de Ankylosaurus.',
+    curio: ['Su nombre quiere decir “lagarto rígido”, por su armadura.', 'Era uno de los dinosaurios mejor protegidos.', 'La bola de su cola era de hueso macizo.', 'Vivió en la misma época y lugar que el Tiranosaurio Rex.'],
+    mundo: 'Vivía en llanuras con ríos, bosques y plantas con flores, junto al Tiranosaurio Rex y al Triceratops.',
+    quiz: [
+      { q: '¿Qué tenía en la punta de la cola?', o: ['Una bola de hueso', 'Una pluma', 'Una aleta'], why: 'Su cola terminaba en un mazo de hueso.' },
+      { q: '¿Qué cubría su espalda?', o: ['Placas de hueso', 'Plumas largas', 'Pelo'], why: 'Tenía una armadura de placas de hueso.' },
+      { q: '¿Qué comía?', o: ['Plantas', 'Carne', 'Peces'], why: 'Era herbívoro: comía plantas bajas.' }] },
+
+  { id: 'para', name: 'Parasaurolophus', sci: 'Parasaurolophus walkeri', cat: 'mundo', diet: 'herbivoro', dietTxt: 'Comía plantas.',
+    era: 'Hace unos 76 millones de años', period: 'Período Cretácico',
+    size: 9.5, sizeTxt: 'Unos 9 a 10 metros de largo: como un camión', place: 'América del Norte (Canadá y Estados Unidos)', placeShort: 'América del Norte', ar: false,
+    hab: 'campania', egg: 'oval', head: [8, -112, 74, -58], feat: { box: [8, -114, 76, -56], label: 'Su cresta larga y curva, hueca por dentro.' },
+    como: 'Podía caminar en dos o en cuatro patas. Tenía una cresta larga y curva sobre la cabeza, hueca por dentro como un tubo. Su boca era ancha, como el pico de un pato, y tenía cientos de dientes para moler plantas.',
+    desc: { year: '1920', where: 'Río Red Deer, Alberta (Canadá)', who: 'Un equipo de la Universidad de Toronto. William Parks le puso el nombre en 1922.', what: 'Un esqueleto casi completo, con la cabeza y la cresta.',
+      how: 'Para saber cómo era la cresta por dentro, hace pocos años los científicos usaron tomografías (unas radiografías especiales) y computadoras.' },
+    comida: 'Comía plantas: hojas, ramitas y agujas de pino. Arrancaba la comida con su boca de pico de pato y la masticaba con sus muchísimos dientes.',
+    sabemos: ['Nacía de un huevo, como todos los dinosaurios.', 'No se encontraron huevos de Parasaurolophus.', 'En Utah (Estados Unidos) se encontró un Parasaurolophus bebé, al que llamaron “Joe”. Su cresta todavía era un bultito.', 'De un pariente, la Maiasaura, se encontraron muchos nidos juntos en Montana.'],
+    creen: ['Por esos nidos, los científicos creen que sus parientes cuidaban a las crías.'],
+    nestCap: 'Ilustración imaginada, basada en los nidos de su pariente, la Maiasaura.',
+    curio: ['Su cresta podía medir más de 1 metro.', 'Los científicos creen que usaba la cresta para hacer sonidos graves, como una trompeta. Es una hipótesis.', 'Tenía cientos de dientes en la boca.', 'Su nombre quiere decir “cerca del lagarto con cresta”, porque se parecía a otro dinosaurio, el Saurolophus.'],
+    mundo: 'Vivía en llanuras cerca de la costa, con ríos, pantanos y bosques. Había coníferas, helechos y plantas con flores.',
+    quiz: [
+      { q: '¿Qué tenía sobre la cabeza?', o: ['Una cresta larga', 'Tres cuernos', 'Una vela'], why: 'Tenía una cresta larga, curva y hueca.' },
+      { q: '¿A qué se parecía su boca?', o: ['Al pico de un pato', 'A la trompa de un elefante', 'Al hocico de un perro'], why: 'Tenía una boca ancha, como el pico de un pato.' },
+      { q: '¿Para qué creen que usaba la cresta?', o: ['Para hacer sonidos', 'Para volar', 'Para nadar'], why: 'Los científicos creen que le servía para hacer sonidos.' }] },
+
+  { id: 'steg', name: 'Estegosaurio', sci: 'Stegosaurus stenops', cat: 'mundo', diet: 'herbivoro', dietTxt: 'Comía plantas bajas.',
+    era: 'Hace unos 155 a 150 millones de años', period: 'Período Jurásico',
+    size: 8, sizeTxt: 'Unos 7 a 9 metros de largo: como un camión', place: 'América del Norte (Estados Unidos) y también Portugal', placeShort: 'Estados Unidos y Portugal', ar: false,
+    hab: 'morrison', egg: 'oval', head: [30, -50, 72, -10], feat: { box: [-100, -96, 50, -20], label: 'Sus placas en la espalda y las púas de su cola.' },
+    como: 'Caminaba en cuatro patas. Las de atrás eran más largas que las de adelante, por eso su espalda formaba una montañita. Sobre la espalda tenía dos filas de placas grandes y en la punta de la cola, cuatro púas. Su cabeza era chiquita y terminaba en un pico.',
+    desc: { year: '1877', where: 'Cerca del pueblo de Morrison, Colorado (Estados Unidos)', who: 'Arthur Lakes encontró los huesos y Othniel Charles Marsh le puso el nombre', what: 'Huesos de la espalda, de las patas y algunas de sus placas.',
+      how: 'Al principio Marsh pensó que las placas estaban acostadas sobre la espalda, como las tejas de un techo. Con esqueletos más completos se descubrió que estaban paradas, en dos filas. Uno de los esqueletos más completos se llama Sophie y está en un museo de Londres.' },
+    comida: 'Comía plantas bajas, como helechos, cícadas y arbustos. Arrancaba las hojas con su pico y las masticaba con dientes chiquitos.',
+    sabemos: ['Nacía de un huevo, como todos los dinosaurios.', 'No se encontraron huevos que sepamos con seguridad que son de Estegosaurio.', 'Se encontraron esqueletos de Estegosaurios jóvenes.'],
+    creen: ['Los científicos creen que las placas le servían para lucirse ante otros Estegosaurios, y quizás para calentarse o enfriarse al sol.', 'Las púas de la cola probablemente le servían para defenderse.'],
+    nestCap: 'Ilustración imaginada: no se conocen huevos de Estegosaurio.',
+    curio: ['Su nombre quiere decir “lagarto con techo”, porque al principio creyeron que sus placas eran como tejas.', 'Su cerebro era muy chiquito comparado con su cuerpo.', 'Algunas de sus placas medían más de medio metro de alto.', 'También se encontraron fósiles de Estegosaurio en Portugal.'],
+    mundo: 'Vivía en llanuras con ríos, con temporadas de lluvia y temporadas secas. Había coníferas, helechos y cícadas. Todavía no existían las plantas con flores. Por ahí también vivían dinosaurios de cuello largo, como el Braquiosaurio.',
+    quiz: [
+      { q: '¿Qué tenía en la espalda?', o: ['Placas grandes', 'Una vela', 'Alas'], why: 'Tenía dos filas de placas grandes.' },
+      { q: '¿Qué tenía en la punta de la cola?', o: ['Cuatro púas', 'Una bola de hueso', 'Una aleta'], why: 'Tenía cuatro púas para defenderse.' },
+      { q: '¿Qué comía?', o: ['Plantas', 'Carne', 'Peces'], why: 'Era herbívoro: comía plantas bajas.' }] },
+
+  { id: 'brach', name: 'Braquiosaurio', sci: 'Brachiosaurus altithorax', cat: 'mundo', diet: 'herbivoro', dietTxt: 'Comía hojas de árboles altos.',
+    era: 'Hace unos 154 a 150 millones de años', period: 'Período Jurásico',
+    size: 21, sizeTxt: 'Unos 20 metros de largo, y podía levantar la cabeza a unos 12 metros: como un edificio de 4 pisos', place: 'América del Norte (Estados Unidos)', placeShort: 'Estados Unidos', ar: false,
+    hab: 'morrison', egg: 'round', head: [50, -190, 94, -154], feat: { box: [-24, -192, 96, 2], label: 'Su cuello larguísimo y sus patas de adelante, más largas que las de atrás.' },
+    como: 'Caminaba en cuatro patas. Las de adelante eran más largas que las de atrás, como en una jirafa. Tenía un cuello larguísimo que llevaba bien levantado, una cola más corta que otros dinosaurios parecidos y una cabeza chiquita con la nariz arriba.',
+    desc: { year: '1900', where: 'Cerca de Fruita, Colorado (Estados Unidos)', who: 'Elmer Riggs, del Museo Field de Chicago', what: 'Parte de un esqueleto: huesos de la espalda, la cadera, costillas, el hueso del brazo y el de la pierna.',
+      how: 'Riggs le puso el nombre en 1903. Como faltaban muchas partes, para imaginarlo completo los científicos lo compararon con un pariente muy parecido de África, el Giraffatitan, del que se encontraron muchos más huesos.' },
+    comida: 'Comía plantas, ¡muchísimas por día! Con su cuello levantado alcanzaba las hojas de los árboles altos, como las coníferas. Tragaba las hojas casi sin masticar.',
+    sabemos: ['Nacía de un huevo, como todos los dinosaurios.', 'No se encontraron huevos de Braquiosaurio.', 'De otros dinosaurios de cuello largo sí se encontraron muchísimos huevos, por ejemplo en Neuquén, Argentina.'],
+    creen: ['Sus huevos probablemente eran redondos, como los de otros dinosaurios de cuello largo.', 'Las crías nacían chiquitas y crecían durante muchos años.'],
+    nestCap: 'Ilustración basada en huevos de otros dinosaurios de cuello largo.',
+    curio: ['Su nombre quiere decir “lagarto brazo”, porque sus patas de adelante eran muy largas.', 'Los agujeros de su nariz estaban arriba de la cabeza.', 'El enorme esqueleto del museo de Berlín que muchos llaman Braquiosaurio hoy tiene otro nombre: Giraffatitan.', 'Para comer tanto, pasaba gran parte del día alimentándose.'],
+    mundo: 'Vivía en llanuras con ríos y bosques de coníferas, con temporadas de lluvia y temporadas secas. Todavía no existían las plantas con flores. En el mismo lugar vivía el Estegosaurio.',
+    quiz: [
+      { q: '¿Cómo era su cuello?', o: ['Larguísimo', 'Cortito', 'No tenía cuello'], why: 'Tenía un cuello larguísimo para alcanzar hojas altas.' },
+      { q: '¿Qué patas eran más largas?', o: ['Las de adelante', 'Las de atrás', 'Todas iguales'], why: 'Las de adelante eran más largas, como en una jirafa.' },
+      { q: '¿Qué comía?', o: ['Hojas de árboles altos', 'Peces', 'Carne'], why: 'Era herbívoro: comía hojas de árboles altos.' }] },
+
+  { id: 'raptor', name: 'Velociraptor', sci: 'Velociraptor mongoliensis', cat: 'mundo', diet: 'carnivoro', dietTxt: 'Comía animales chicos.',
+    era: 'Hace unos 75 a 71 millones de años', period: 'Período Cretácico',
+    size: 2, sizeTxt: 'Unos 2 metros de largo, contando la cola: del tamaño de un pavo grande', place: 'Asia (Mongolia y China)', placeShort: 'Mongolia y China', ar: false,
+    hab: 'djadochta', egg: 'long', head: [14, -74, 68, -44], feat: { box: [-84, -72, 66, 2], label: 'Su cuerpo ágil, con plumas y una garra grande en cada pata.' },
+    como: 'Era chico, liviano y muy rápido. Caminaba en dos patas y en cada pata tenía una garra grande y curva. Su cabeza era larga y finita, con dientes filosos. Tenía plumas, aunque no podía volar, y una cola larga y dura que lo ayudaba a mantener el equilibrio.',
+    desc: { year: '1923', where: 'Desierto de Gobi, Mongolia', who: 'Peter Kaisen, en una expedición del Museo Americano de Historia Natural', what: 'Una cabeza aplastada y una garra de la pata.',
+      how: 'En 1924 Henry Fairfield Osborn le puso el nombre. Después se encontraron esqueletos más completos. En 2007 descubrieron en el hueso de su brazo unos bultitos donde se sujetaban las plumas, como en las aves.' },
+    comida: 'Comía carne: animales chicos como lagartijas y pequeños mamíferos. También aprovechaba animales que ya estaban muertos.',
+    sabemos: ['Nacía de un huevo, como todos los dinosaurios.', 'No se encontraron huevos de Velociraptor.', 'En Mongolia se encontraron fósiles de parientes suyos sentados sobre sus nidos, como hacen las aves.'],
+    creen: ['Por esos fósiles, los científicos creen que sus parientes empollaban y cuidaban los huevos.', 'Quizás las crías ya nacían con plumitas.'],
+    nestCap: 'Ilustración imaginada, basada en nidos de parientes suyos de Mongolia.',
+    curio: ['Su nombre quiere decir “ladrón veloz”.', 'En las películas lo muestran mucho más grande de lo que era en realidad.', 'Tenía plumas, pero no podía volar.', 'Es pariente cercano de las aves.'],
+    mundo: 'Vivía en un lugar seco, con dunas de arena, pocas plantas y algunos oasis con agua. Por ahí también vivía el Protoceratops, un pariente chico del Triceratops.',
+    quiz: [
+      { q: '¿De qué tamaño era el Velociraptor?', o: ['Como un pavo grande', 'Como un colectivo', 'Como un edificio'], why: 'Era chico: del tamaño de un pavo grande.' },
+      { q: '¿Qué tenía en el cuerpo?', o: ['Plumas', 'Placas de hueso', 'Una vela'], why: 'Tenía plumas, aunque no podía volar.' },
+      { q: '¿Dónde encontraron sus fósiles?', o: ['En Mongolia', 'En Argentina', 'En Egipto'], why: 'Lo encontraron en el desierto de Gobi, en Mongolia.' }] },
+
+  { id: 'ptera', name: 'Pterodáctilo', sci: 'Pterodactylus antiquus', cat: 'volador', diet: 'carnivoro', dietTxt: 'Comía peces, insectos y otros animalitos.',
+    era: 'Hace unos 150 millones de años', period: 'Período Jurásico',
+    size: 1, sizeTxt: 'Con las alas abiertas medía alrededor de 1 metro', place: 'Europa (Alemania)', placeShort: 'Alemania', ar: false,
+    hab: 'solnhofen', egg: 'soft', head: [8, -30, 62, -6], feat: { box: [-40, -58, 62, 40], label: 'Sus alas de piel, sostenidas por un dedo larguísimo.' },
+    como: '¡No era un dinosaurio! Era un pterosaurio: un reptil volador, primo de los dinosaurios. Sus alas eran de piel, sostenidas por un dedo larguísimo de cada mano. Tenía una cabeza alargada, con un pico finito lleno de dientitos, y una cola muy corta.',
+    desc: { year: '1784', where: 'Baviera (Alemania), en unas piedras muy finas llamadas calizas de Solnhofen', who: 'Lo estudió primero Cosimo Alessandro Collini. Después, Georges Cuvier descubrió que era un reptil volador.', what: 'Un esqueleto casi completo, aplastado dentro de la piedra.',
+      how: 'Collini pensó que era un animal del mar. Años después, Cuvier se dio cuenta de que tenía alas y en 1809 le puso nombre. Fue el primer reptil volador que conocieron los científicos. En esas piedras tan finas, a veces quedan marcadas hasta las alas de piel.' },
+    comida: 'Comía animales chiquitos. Con su pico finito y sus dientitos atrapaba peces, insectos y otros animalitos, cerca de lagunas y del mar. Esto lo saben por la forma de sus dientes.',
+    sabemos: ['Los pterosaurios nacían de huevos.', 'No se encontraron huevos de Pterodactylus.', 'Sí se encontraron huevos de otros pterosaurios, en China y en Argentina (en San Luis). Tenían la cáscara blanda, como de cuero.', 'Se encontraron muchos fósiles de Pterodactylus jóvenes.'],
+    creen: ['Algunos científicos creen que las crías podían volar muy poco tiempo después de nacer.'],
+    nestCap: 'Ilustración basada en huevos de otros pterosaurios, que tenían la cáscara blanda.',
+    curio: ['Fue el primer reptil volador que conocieron los científicos.', 'Su nombre quiere decir “dedo con alas”.', 'En las mismas piedras de Alemania se encontró el Archaeopteryx, uno de los primeros parientes de las aves.', 'Tenía unos 90 dientitos.', 'Sus huesos eran huecos y livianos.'],
+    mundo: 'Vivía en islas cálidas, junto a lagunas de agua salada cerca del mar. Había pocas plantas, como arbustos y coníferas chicas. Por ahí también volaban libélulas.',
+    quiz: [
+      { q: '¿El Pterodáctilo era un dinosaurio?', o: ['No, era un reptil volador', 'Sí, era un dinosaurio', 'Era un pájaro'], why: 'Era un pterosaurio, un reptil volador primo de los dinosaurios.' },
+      { q: '¿De qué estaban hechas sus alas?', o: ['De piel', 'De plumas', 'De hojas'], why: 'Sus alas eran de piel, sostenidas por un dedo larguísimo.' },
+      { q: '¿Dónde encontraron sus fósiles?', o: ['En Alemania', 'En Argentina', 'En Egipto'], why: 'Se encontraron en Baviera, Alemania.' }] },
+
+  { id: 'carno', name: 'Carnotaurus', sci: 'Carnotaurus sastrei', cat: 'argentina', diet: 'carnivoro', dietTxt: 'Comía carne.',
+    era: 'Hace unos 70 millones de años', period: 'Al final del período Cretácico',
+    size: 8, sizeTxt: 'Unos 7 a 8 metros de largo: como un camión chico', place: 'Patagonia, Argentina (Chubut)', placeShort: 'Chubut, Argentina', ar: true,
+    hab: 'lacolonia', egg: 'long', head: [26, -124, 68, -74], feat: { box: [24, -126, 70, -70], label: 'Su cabeza corta y alta, con dos cuernos sobre los ojos.' },
+    como: 'Caminaba en dos patas largas y fuertes. Tenía una cabeza corta y alta, con dos cuernos sobre los ojos, como un toro. Sus brazos eran diminutos, ¡más cortos que los del Tiranosaurio! Su piel tenía escamas y bultitos.',
+    desc: { year: '1984', where: 'Chubut, Argentina, en un campo de la familia Sastre', who: 'Un equipo dirigido por el paleontólogo José Bonaparte', what: 'Un esqueleto casi completo, con la cabeza ¡y marcas de su piel en la piedra!',
+      how: 'Bonaparte le puso el nombre en 1985. Le faltaban partes de las patas y de la cola, que se completaron comparándolo con sus parientes. Hoy se puede ver en el Museo Argentino de Ciencias Naturales, en Buenos Aires.' },
+    comida: 'Comía carne. Era un cazador. Como sus brazos eran tan chiquitos, seguramente atrapaba a sus presas con la boca. Los científicos todavía estudian qué animales cazaba.',
+    sabemos: ['Nacía de un huevo, como todos los dinosaurios.', 'Todavía no se encontraron huevos de Carnotaurus.'],
+    creen: ['Sus huevos probablemente eran alargados, como los de otros dinosaurios carnívoros.'],
+    nestCap: 'Ilustración imaginada: todavía no se encontraron huevos de Carnotaurus.',
+    curio: ['Su nombre quiere decir “toro carnívoro”, por sus cuernos.', 'Es uno de los pocos dinosaurios de los que sabemos cómo era su piel.', 'Sus brazos eran tan cortos que casi no los podía usar.', 'Probablemente era uno de los dinosaurios grandes más rápidos.', 'No se sabe con seguridad para qué usaba los cuernos.'],
+    mundo: 'Vivía cerca de la costa, con lagunas, ríos que llegaban al mar y llanuras con plantas. Allí vivían otros dinosaurios y, en el mar, reptiles marinos.',
+    quiz: [
+      { q: '¿Dónde encontraron al Carnotaurus?', o: ['En Argentina', 'En Egipto', 'En Alemania'], why: 'Lo encontraron en Chubut, Argentina, en 1984.' },
+      { q: '¿Qué tenía sobre los ojos?', o: ['Dos cuernos', 'Una cresta', 'Plumas'], why: 'Tenía dos cuernos, como un toro.' },
+      { q: '¿Qué quiere decir su nombre?', o: ['Toro carnívoro', 'Lagarto volador', 'Pato gigante'], why: 'Carnotaurus quiere decir “toro carnívoro”.' }] },
+
+  { id: 'giga', name: 'Giganotosaurus', sci: 'Giganotosaurus carolinii', cat: 'argentina', diet: 'carnivoro', dietTxt: 'Comía carne.',
+    era: 'Hace unos 98 millones de años', period: 'Período Cretácico',
+    size: 12.5, sizeTxt: 'Unos 12 a 13 metros de largo: como un colectivo', place: 'Patagonia, Argentina (Neuquén)', placeShort: 'Neuquén, Argentina', ar: true,
+    hab: 'candeleros', egg: 'long', head: [20, -122, 90, -80], feat: { box: [16, -124, 92, -34], label: 'Su cabeza larga y sus brazos con tres dedos.' },
+    como: 'Era enorme y caminaba en dos patas. Tenía una cabeza larga, con dientes finitos y filosos como cuchillos. Sus brazos eran más largos que los del Tiranosaurio, con tres dedos con garras.',
+    desc: { year: '1993', where: 'Cerca de Villa El Chocón, Neuquén, Argentina', who: 'Rubén Darío Carolini, un buscador de fósiles aficionado', what: 'Gran parte de un esqueleto: la cabeza, la cadera, las patas y huesos de la espalda.',
+      how: 'En 1995 los paleontólogos Rodolfo Coria y Leonardo Salgado le pusieron el nombre. Las partes que faltaban se completaron con réplicas. Se puede ver en el Museo Ernesto Bachmann, en Villa El Chocón.' },
+    comida: 'Comía carne. Fue uno de los cazadores más grandes de su tiempo. En su misma región vivían dinosaurios de cuello largo, como el Andesaurus. No se sabe con seguridad qué animales cazaba.',
+    sabemos: ['Nacía de un huevo, como todos los dinosaurios.', 'No se encontraron huevos de Giganotosaurus.'],
+    creen: ['Sus huevos probablemente eran alargados, como los de otros dinosaurios carnívoros.', 'Las crías nacían chiquitas y tardaban muchos años en ser gigantes.'],
+    nestCap: 'Ilustración imaginada: no se encontraron huevos de Giganotosaurus.',
+    curio: ['Su nombre quiere decir “lagarto gigante del sur”.', 'Fue uno de los dinosaurios carnívoros más grandes que se conocen.', 'Vivió unos 30 millones de años antes que el Tiranosaurio Rex: ¡nunca se conocieron!', 'Su apellido científico, carolinii, es un homenaje a Rubén Carolini, que lo encontró.'],
+    mundo: 'Vivía en llanuras con ríos anchos que corrían entre bosques de coníferas, como las araucarias. Allí también vivían dinosaurios de cuello largo, cocodrilos y pequeños dinosaurios con plumas.',
+    quiz: [
+      { q: '¿Qué quiere decir Giganotosaurus?', o: ['Lagarto gigante del sur', 'Toro carnívoro', 'Dedo con alas'], why: 'Su nombre quiere decir “lagarto gigante del sur”.' },
+      { q: '¿Quién encontró sus fósiles?', o: ['Rubén Carolini', 'Barnum Brown', 'Ernst Stromer'], why: 'Los encontró Rubén Carolini, en Neuquén, en 1993.' },
+      { q: '¿Conoció al Tiranosaurio Rex?', o: ['No, vivieron en épocas distintas', 'Sí, eran vecinos', 'Sí, eran amigos'], why: 'Vivió unos 30 millones de años antes que el Tiranosaurio.' }] },
+
+  { id: 'amarga', name: 'Amargasaurus', sci: 'Amargasaurus cazaui', cat: 'argentina', diet: 'herbivoro', dietTxt: 'Comía plantas y helechos.',
+    era: 'Hace unos 130 millones de años', period: 'Período Cretácico',
+    size: 9.5, sizeTxt: 'Unos 9 a 10 metros de largo: como un camión', place: 'Patagonia, Argentina (Neuquén)', placeShort: 'Neuquén, Argentina', ar: true,
+    hab: 'laamarga', egg: 'round', head: [58, -114, 88, -92], feat: { box: [10, -136, 90, -54], label: 'Sus dos filas de espinas largas en el cuello.' },
+    como: 'Caminaba en cuatro patas y tenía cuello y cola largos, pero era más chico que otros dinosaurios de cuello largo. En el cuello y la espalda tenía dos filas de espinas largas. Su cabeza era pequeña.',
+    desc: { year: '1984', where: 'Arroyo La Amarga, Neuquén, Argentina', who: 'Una expedición dirigida por José Bonaparte', what: 'Un esqueleto bastante completo, con parte de la cabeza y los huesos del cuello con sus espinas.',
+      how: 'En 1991 Leonardo Salgado y José Bonaparte le pusieron el nombre. Los huesos del cuello estaban casi en su lugar, y por eso se sabe cómo estaban ubicadas las espinas.' },
+    comida: 'Comía plantas, como helechos y hojas. Probablemente comía cerca del suelo, porque su cuello no era tan largo como el de otros dinosaurios parecidos.',
+    sabemos: ['Nacía de un huevo, como todos los dinosaurios.', 'No se encontraron huevos de Amargasaurus.', 'En Neuquén, en un lugar llamado Auca Mahuevo, se encontraron miles de huevos de otros dinosaurios de cuello largo.'],
+    creen: ['Sus huevos probablemente eran redondos, como los de otros dinosaurios de cuello largo.'],
+    nestCap: 'Ilustración basada en huevos de otros dinosaurios de cuello largo.',
+    curio: ['Nadie sabe con seguridad para qué servían sus espinas. Quizás sostenían una vela de piel, o servían para defenderse o para lucirse.', 'Algunas de sus espinas medían más de medio metro.', 'Su nombre viene del lugar donde lo encontraron: La Amarga.', 'Vivió muchísimo antes que el Tiranosaurio: ¡unos 60 millones de años antes!'],
+    mundo: 'Vivía en llanuras con ríos y lagunas. Había helechos, coníferas y otras plantas antiguas. Las plantas con flores todavía eran muy raras.',
+    quiz: [
+      { q: '¿Qué tenía en el cuello?', o: ['Dos filas de espinas', 'Plumas de colores', 'Un caparazón'], why: 'Tenía dos filas de espinas largas.' },
+      { q: '¿Qué comía?', o: ['Plantas', 'Carne', 'Peces'], why: 'Era herbívoro: comía plantas y helechos.' },
+      { q: '¿Se sabe para qué servían sus espinas?', o: ['No, todavía se estudia', 'Sí, para volar', 'Sí, para nadar'], why: 'Los científicos todavía no lo saben con seguridad.' }] },
+
+  { id: 'argen', name: 'Argentinosaurus', sci: 'Argentinosaurus huinculensis', cat: 'argentina', diet: 'herbivoro', dietTxt: 'Comía plantas, ¡muchísimas!',
+    era: 'Hace unos 95 millones de años', period: 'Período Cretácico',
+    size: 33, sizeTxt: 'Entre 30 y 35 metros de largo, según algunas estimaciones: ¡como tres colectivos en fila!', place: 'Patagonia, Argentina (Neuquén)', placeShort: 'Neuquén, Argentina', ar: true,
+    hab: 'huincul', egg: 'round', head: [86, -154, 124, -126], feat: { box: [0, -160, 128, -36], label: 'Su cuello larguísimo y su cabeza chiquita.' },
+    como: 'Era gigantesco. Caminaba en cuatro patas gruesas como columnas. Tenía un cuello larguísimo, una cola larguísima y una cabeza chiquita comparada con su cuerpo.',
+    desc: { year: '1987', where: 'Cerca de Plaza Huincul, Neuquén, Argentina', who: 'Guillermo Heredia, un hombre de campo, encontró el primer hueso', what: 'Un hueso enorme que parecía un tronco de madera petrificada. Después aparecieron vértebras (huesos de la espalda), costillas y un hueso de la pata.',
+      how: 'En 1993 José Bonaparte y Rodolfo Coria le pusieron el nombre. Como se encontraron pocos huesos, su tamaño se calcula comparándolo con parientes más completos. Por eso los científicos dan números distintos.' },
+    comida: 'Comía plantas, ¡muchísimas por día! Con su cuello largo alcanzaba hojas altas y bajas sin moverse mucho. Tragaba las hojas casi sin masticar.',
+    sabemos: ['Nacía de un huevo, como todos los dinosaurios.', 'No se encontraron huevos que sepamos con seguridad que son de Argentinosaurus.', 'En Auca Mahuevo, Neuquén, se encontraron miles de huevos de otros titanosaurios, sus parientes. ¡Algunos tenían embriones adentro, con marcas de su piel!', 'Esos huevos eran redondos, un poco más grandes que un pomelo.'],
+    creen: ['Las crías nacían muy chiquitas y tardaban muchos años en crecer.'],
+    nestCap: 'Ilustración basada en los huevos de titanosaurios de Auca Mahuevo, Neuquén.',
+    curio: ['Es uno de los animales terrestres más grandes que se conocen.', 'Pesaba tanto como muchos elefantes juntos: unos 10 o más, según algunos cálculos.', 'Una sola de sus vértebras era más alta que un nene de 5 años.', 'Su nombre quiere decir “lagarto de Argentina”.', 'En el Museo Carmen Funes, en Plaza Huincul, hay una réplica gigante de su esqueleto.'],
+    mundo: 'Vivía en llanuras cálidas con ríos y bosques de coníferas, como las araucarias. En la misma zona y época vivía el Mapusaurus, un gran carnívoro.',
+    quiz: [
+      { q: '¿Cómo era el Argentinosaurus?', o: ['Gigantesco', 'Chiquito como un gato', 'Del tamaño de un perro'], why: 'Es uno de los animales terrestres más grandes que se conocen.' },
+      { q: '¿Qué tenía larguísimo?', o: ['El cuello y la cola', 'Los brazos', 'Los cuernos'], why: 'Tenía cuello y cola larguísimos.' },
+      { q: '¿Qué pensó Guillermo Heredia que era el primer hueso?', o: ['Un tronco de madera petrificada', 'Una piedra preciosa', 'Un hueso de vaca'], why: 'Era tan grande que parecía un tronco de piedra.' }] },
+
+  { id: 'mapu', name: 'Mapusaurus', sci: 'Mapusaurus roseae', cat: 'argentina', diet: 'carnivoro', dietTxt: 'Comía carne.',
+    era: 'Hace unos 95 millones de años', period: 'Período Cretácico',
+    size: 11, sizeTxt: 'Unos 10 a 12 metros de largo: casi como un colectivo', place: 'Patagonia, Argentina (Neuquén)', placeShort: 'Neuquén, Argentina', ar: true,
+    hab: 'huincul', egg: 'long', head: [18, -118, 84, -76], feat: { box: [16, -120, 86, -46], label: 'Su cabeza larga, con dientes filosos como cuchillos.' },
+    como: 'Caminaba en dos patas fuertes. Era pariente cercano del Giganotosaurus, un poco más chico. Tenía una cabeza larga con dientes filosos como cuchillos y brazos cortos con garras.',
+    desc: { year: 'Entre 1997 y 2001', where: 'Cañadón del Gato, cerca de Plaza Huincul, Neuquén, Argentina', who: 'Un equipo de Argentina y Canadá, con Rodolfo Coria y Philip Currie', what: 'Huesos de por lo menos 7 animales, jóvenes y adultos, todos juntos en el mismo lugar.',
+      how: 'En 2006 le pusieron el nombre. Como los huesos estaban mezclados, los científicos los separaron uno por uno y los compararon para entender cómo era su esqueleto.' },
+    comida: 'Comía carne. En su misma zona vivía el Argentinosaurus. Algunos científicos piensan que podía alimentarse de dinosaurios grandes, pero no hay pruebas seguras.',
+    sabemos: ['Nacía de un huevo, como todos los dinosaurios.', 'No se encontraron huevos de Mapusaurus.', 'Entre sus huesos había animales jóvenes y adultos.'],
+    creen: ['Como encontraron jóvenes y adultos juntos, algunos creen que vivían en grupo. Otros piensan que se juntaron por casualidad, por ejemplo buscando agua.'],
+    nestCap: 'Ilustración imaginada: no se encontraron huevos de Mapusaurus.',
+    curio: ['Su nombre quiere decir “lagarto de la tierra”, en mapudungun, la lengua mapuche.', 'Se encontraron por lo menos 7 Mapusaurus en un mismo lugar.', 'No se sabe con seguridad si cazaba en grupo: los científicos todavía lo estudian.', 'Era primo del Giganotosaurus.'],
+    mundo: 'Vivía en llanuras cálidas con ríos y bosques de coníferas, como las araucarias. En la misma zona y época vivía el Argentinosaurus.',
+    quiz: [
+      { q: '¿Cuántos Mapusaurus encontraron juntos?', o: ['Por lo menos 7', 'Solo 1', '100'], why: 'Encontraron huesos de por lo menos 7 animales.' },
+      { q: '¿Qué comía?', o: ['Carne', 'Plantas', 'Frutas'], why: 'Era carnívoro.' },
+      { q: '¿Se sabe seguro si cazaba en grupo?', o: ['No, todavía se estudia', 'Sí, siempre', 'Sí, nunca cazaba'], why: 'Es una pregunta que los científicos todavía estudian.' }] },
+];
+
+const MUSEO_BY = Object.fromEntries(MUSEO.map(m => [m.id, m]));
+const CATS = [
+  { key: 'mundo', title: 'Dinosaurios del mundo', note: 'Vivieron en distintos lugares del planeta.' },
+  { key: 'volador', title: 'Reptiles voladores', note: 'El Pterodáctilo no era un dinosaurio: era un pterosaurio, un reptil volador primo de los dinosaurios.' },
+  { key: 'argentina', title: 'Dinosaurios argentinos', note: 'Sus fósiles se descubrieron en la Patagonia argentina.' },
+];
+const ORDER = CATS.flatMap(cat => MUSEO.filter(m => m.cat === cat.key));
+
+/* Real illustrations can be added later: put the file next to the page and map it here,
+   e.g. IMAGENES['trex-cuerpo'] = 'img/trex-cuerpo.webp'. Keys: <id>-cuerpo, -cabeza, -bebe, -habitat, -nido.
+   While a key is missing, the drawing made in code is shown. */
+const IMAGENES = {};
+
+const DIET = {
+  carnivoro: { label: 'Carnívoro', icon: 'meat' },
+  herbivoro: { label: 'Herbívoro', icon: 'leaf' },
+  piscivoro: { label: 'Piscívoro', icon: 'fish' },
+};
+const IC = {
+  meat: '<path d="M14.6 3.4a6 6 0 016 6 6 6 0 01-6 6c-1 0-2-.3-2.8-.7l-3.2 3.2a2 2 0 11-2.7 2.7 2 2 0 11-2.7-2.7 2 2 0 012.7-.2l3.2-3.2a6 6 0 015.5-11.1z" fill="currentColor"/>',
+  leaf: '<path d="M5 19C5 10 11 4 20 4c0 9-6 15-15 15z" fill="currentColor"/><path d="M5 19l9-9" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
+  fish: '<path d="M2.5 12c3-4.2 8.2-5.2 12.4-3L19 6v12l-4.1-3C10.7 17.2 5.5 16.2 2.5 12z" fill="currentColor"/><circle cx="7.5" cy="11" r="1.2" fill="#fff"/>',
+  pin: '<path d="M12 22s7-7.2 7-12a7 7 0 10-14 0c0 4.8 7 12 7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="#fff"/>',
+  clock: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+  ruler: '<rect x="2" y="8" width="20" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M6 8v3M10 8v4M14 8v3M18 8v4" stroke="currentColor" stroke-width="2"/>',
+  check: '<circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M7 12.5l3.3 3.3L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>',
+  star: '<path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17.1 6.1 20.3l1.3-6.5L2.5 9.3l6.6-.8z" fill="#ffc93c" stroke="#23361f" stroke-width="1.6" stroke-linejoin="round"/>',
+  look: '<circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M15 15l5.5 5.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+  dig: '<path d="M14 3l7 7-3 1-5-5zM13 6l-8.5 8.5a2.1 2.1 0 003 3L16 9" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/>',
+  egg: '<path d="M12 3c3.6 0 6.5 5.5 6.5 10a6.5 6.5 0 01-13 0C5.5 8.5 8.4 3 12 3z" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M6 13l2.5-2 2.5 2 2.5-2 2.5 2 2-1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  mountain: '<path d="M2 20l7-12 4 6 3-4 6 10z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="18" cy="5" r="2" fill="currentColor"/>',
+  question: '<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M9.3 9.2a2.8 2.8 0 015.4 1c0 2-2.7 2.3-2.7 4.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.4" fill="currentColor"/>',
+  back: '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+  next: '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+  museum: '<path d="M3 9l9-5 9 5M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20h18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+const STAR_P = 'M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17.1 6.1 20.3l1.3-6.5L2.5 9.3l6.6-.8z';
+function starsRow(n) {
+  let out = '';
+  for (let i = 0; i < 3; i++) out += `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_P}" fill="${i < n ? '#ffc93c' : 'rgba(255,255,255,.6)'}" stroke="#23361f" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+  return out;
+}
+
+/* ---------- museum art, drawn in the same style as the valley ---------- */
+const HAB = {
+  hellcreek: { sky: ['#8fd0f2', '#f6f0d4'], ground: ['#a8d36f', '#7cb342'], water: 'river', hills: true, plants: ['conifer', 'palm', 'flowers', 'fern', 'bush'], extra: ['birds'] },
+  campania: { sky: ['#9fd6ef', '#eef3d8'], ground: ['#9ccf6a', '#6fa845'], water: 'lagoon', plants: ['conifer', 'fern', 'flowers', 'bush'], extra: ['birds'] },
+  solnhofen: { sky: ['#86cdf0', '#fdf0cf'], ground: ['#eadba8', '#d6c084'], water: 'sea', plants: ['bush', 'conifer'], extra: ['dragonflies'] },
+  kemkem: { sky: ['#8fd3f0', '#fbe9c6'], ground: ['#9ccc65', '#78ad3f'], water: 'bigriver', plants: ['palm', 'fern', 'bush'], extra: ['fish'] },
+  lacolonia: { sky: ['#9bd3f0', '#f2eed4'], ground: ['#b5d27a', '#8fb253'], water: 'sea', plants: ['bush', 'fern', 'araucaria'], extra: [] },
+  candeleros: { sky: ['#94d0f0', '#f4ead0'], ground: ['#c3cd82', '#9fae5a'], water: 'river', hills: true, plants: ['araucaria', 'conifer', 'fern'], extra: ['sauropods'] },
+  laamarga: { sky: ['#9ad4f2', '#f1efd6'], ground: ['#b9cf7c', '#93ad55'], water: 'lagoon', plants: ['fern', 'conifer', 'araucaria', 'bush'], extra: [] },
+  morrison: { sky: ['#93d1f0', '#f5ecd0'], ground: ['#b7cf78', '#93ad55'], water: 'river', hills: true, plants: ['conifer', 'palm', 'fern'], extra: ['sauropods'] },
+  djadochta: { sky: ['#9fd3ee', '#fbe7c4'], ground: ['#ecd29a', '#d4b06c'], water: 'lagoon', hills: true, plants: ['bush', 'palm'], extra: [] },
+  huincul: { sky: ['#94cff0', '#f5e9cc'], ground: ['#c4c983', '#9fa75b'], water: 'river', hills: true, plants: ['araucaria', 'conifer', 'fern'], extra: ['sauropods'] },
+};
+function conifer(c, x, y, hh) {
+  c.lineJoin = 'round'; c.strokeStyle = '#1d4d1f'; c.lineWidth = Math.max(2, hh * .02);
+  c.fillStyle = '#7a5230'; c.fillRect(x - hh * .04, y - hh * .25, hh * .08, hh * .25);
+  c.fillStyle = '#2e6b3a';
+  for (let i = 0; i < 3; i++) { const by = y - hh * (.18 + i * .25), wd = hh * (.3 - i * .07); poly(c, [x - wd, by, x + wd, by, x, by - hh * .36]); }
+}
+function araucaria(c, x, y, hh) {
+  c.lineJoin = 'round'; c.strokeStyle = '#1d4d1f'; c.lineWidth = Math.max(2, hh * .018);
+  c.fillStyle = '#7a5230'; c.beginPath(); c.rect(x - hh * .025, y - hh * .86, hh * .05, hh * .86); c.fill(); c.stroke();
+  c.fillStyle = '#356f3c';
+  for (const [dx, t, wd] of [[.02, .7, .26], [-.02, .82, .32], [0, .95, .24]]) { c.beginPath(); c.ellipse(x + dx * hh, y - hh * t, hh * wd, hh * .065, 0, 0, TAU); c.fill(); c.stroke(); }
+}
+function bush(c, x, y, s, col = '#4f9a3f') {
+  c.fillStyle = col; c.strokeStyle = '#1d4d1f'; c.lineWidth = Math.max(2, s * .05);
+  for (const [dx, dy, rr] of [[-.4, -.3, .45], [.35, -.32, .42], [0, -.55, .5]]) { c.beginPath(); c.arc(x + dx * s, y + dy * s, rr * s, 0, TAU); c.fill(); c.stroke(); }
+}
+function plant(c, type, x, y, size, r) {
+  if (type === 'conifer') conifer(c, x, y, size);
+  else if (type === 'araucaria') araucaria(c, x, y, size * 1.15);
+  else if (type === 'palm') palm(c, x, y, size, r);
+  else if (type === 'fern') fern(c, x, y, size * .45, r);
+  else if (type === 'flowers') { bush(c, x, y, size * .3, '#5aa548'); dots(c, '#f48fb1', [x - .3 * size * .3, y - .6 * size * .3, size * .022, x + .25 * size * .3, y - .7 * size * .3, size * .022]); dots(c, '#fff59d', [x, y - .4 * size * .3, size * .02]); }
+  else bush(c, x, y, size * .3);
+}
+function tinted(sp, w, h, pad, color, box) {
+  const o = document.createElement('canvas'); o.width = w; o.height = h;
+  const c = o.getContext('2d'); drawFit(c, sp, w, h, pad, 0, 1.2, box);
+  c.globalCompositeOperation = 'source-in'; c.fillStyle = color; c.fillRect(0, 0, w, h);
+  return o;
+}
+function placeSp(c, sp, cx, y, maxW, maxH, ph, ground) {
+  const [x0, y0, x1, y1] = sp.box, bw = x1 - x0, bh = y1 - y0, sc = Math.min(maxW / bw, maxH / bh);
+  if (ground) { c.fillStyle = 'rgba(30,60,20,.22)'; c.beginPath(); c.ellipse(cx, y, bw * sc * .38, 8 * sc + 3, 0, 0, TAU); c.fill(); }
+  c.save();
+  c.translate(cx - (x0 + bw / 2) * sc, ground ? y : y - (y0 + bh / 2) * sc);
+  c.scale(sc, sc); drawSpecies(c, sp, 0, ph); c.restore();
+}
+function ridge(c, w, base, amp, col, r) {
+  c.fillStyle = col; c.beginPath(); c.moveTo(0, base);
+  const k = 1 + r() * 2;
+  for (let x = 0; x <= w + 30; x += 30) c.lineTo(x, base - amp * (.55 + .45 * Math.sin(x * .006 * k + r() * .3)));
+  c.lineTo(w, base); c.closePath(); c.fill();
+}
+function paintArtBg(c, w, h, a, b) { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+
+function paintFeat(cv, m, sp) {
+  const c = cv.getContext('2d'), w = cv.width, h = cv.height;
+  const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * .7); g.addColorStop(0, '#fffdf4'); g.addColorStop(1, '#efe4c9');
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  drawFit(c, sp, w, h, 30, 0, 1.3, m.feat.box);
+}
+function bone(c, x, y, len, ang) {
+  c.save(); c.translate(x, y); c.rotate(ang); c.fillStyle = '#f4e8cc'; c.strokeStyle = '#7a5a32'; c.lineWidth = 3;
+  for (const [bx, by] of [[-len / 2, -6], [-len / 2, 6], [len / 2, -6], [len / 2, 6]]) { c.beginPath(); c.arc(bx, by, 7, 0, TAU); c.fill(); c.stroke(); }
+  rrect(c, -len / 2, -5, len, 10, 5); c.restore();
+}
+function paintFossil(cv, sp) {
+  const c = cv.getContext('2d'), w = cv.width, h = cv.height, r = mulberry(99), pad = 48;
+  paintArtBg(c, w, h, '#d8c39a', '#ae9167');
+  c.strokeStyle = 'rgba(90,65,35,.18)'; c.lineWidth = 3;
+  for (let i = 1; i < 6; i++) { const y = h * i / 6; c.beginPath(); c.moveTo(0, y); for (let x = 0; x <= w; x += 40) c.lineTo(x, y + Math.sin(x * .02 + i) * 6); c.stroke(); }
+  for (let i = 0; i < 80; i++) { c.fillStyle = r() > .5 ? 'rgba(255,255,255,.18)' : 'rgba(80,55,30,.15)'; c.beginPath(); c.arc(r() * w, r() * h, 1.5 + r() * 3, 0, TAU); c.fill(); }
+  c.drawImage(tinted(sp, w, h, pad, 'rgba(70,48,24,.55)'), 5, 6);
+  const o = document.createElement('canvas'); o.width = w; o.height = h;
+  const oc = o.getContext('2d');
+  oc.drawImage(tinted(sp, w, h, pad, '#f4e8cc'), 0, 0);
+  oc.globalCompositeOperation = 'luminosity'; drawFit(oc, sp, w, h, pad, 0, 1.2);
+  c.drawImage(o, 0, 0);
+  bone(c, w * .12, h * .88, 46, .3); bone(c, w * .88, h * .86, 36, -.5);
+}
+function egg(c, x, y, rx, ry, rot, type) {
+  c.save(); c.translate(x, y); c.rotate(rot);
+  c.fillStyle = type === 'soft' ? '#f3ecdc' : IVORY; c.strokeStyle = '#8a7a5a'; c.lineWidth = 3;
+  c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, TAU); c.fill(); c.stroke();
+  if (type === 'soft') { c.strokeStyle = 'rgba(138,122,90,.55)'; c.lineWidth = 2; for (let i = -1; i <= 1; i++) { c.beginPath(); c.arc(i * rx * .4, 0, ry * .45, -.7, .7); c.stroke(); } }
+  else dots(c, 'rgba(160,140,100,.65)', [-rx * .3, -ry * .3, rx * .1, rx * .25, ry * .1, rx * .08, -rx * .1, ry * .4, rx * .09, rx * .3, -ry * .45, rx * .07]);
+  c.restore();
+}
+function paintNest(cv, m) {
+  const c = cv.getContext('2d'), w = cv.width, h = cv.height, s = w / 640, r = mulberry(5);
+  paintArtBg(c, w, h, '#efdcae', '#cdb277');
+  c.strokeStyle = '#7d9b3a'; c.lineWidth = 3;
+  for (let i = 0; i < 24; i++) { const x = r() * w, y = r() * h; if (Math.abs(x - w / 2) < w * .4 && Math.abs(y - h * .62) < h * .3) continue; c.beginPath(); c.moveTo(x - 5, y - 9); c.lineTo(x, y); c.lineTo(x + 6, y - 8); c.stroke(); }
+  const cx = w / 2, cy = h * .62;
+  c.fillStyle = '#9c7346'; c.strokeStyle = '#5d4122'; c.lineWidth = 4 * s;
+  c.beginPath(); c.ellipse(cx, cy, w * .38, h * .25, 0, 0, TAU); c.fill(); c.stroke();
+  c.fillStyle = '#7a5733'; c.beginPath(); c.ellipse(cx, cy - h * .02, w * .3, h * .17, 0, 0, TAU); c.fill();
+  c.strokeStyle = '#5d4122'; c.lineWidth = 3 * s;
+  for (let i = 0; i < 30; i++) { const a = r() * TAU, px = cx + Math.cos(a) * w * .35, py = cy + Math.sin(a) * h * .22, b = r() * TAU; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(b) * 22 * s, py + Math.sin(b) * 10 * s); c.stroke(); }
+  const eggs = [];
+  if (m.egg === 'round') { for (let row = -1; row <= 1; row++) for (let col = -2; col <= 2; col++) if (!(Math.abs(row) === 1 && Math.abs(col) === 2)) eggs.push([cx + col * 44 * s + row * 12 * s, cy - h * .03 + row * 30 * s, 21 * s, 21 * s, 0]); }
+  else if (m.egg === 'soft') { for (const [dx, dy] of [[-46, -8], [6, -18], [52, -2], [-6, 22]]) eggs.push([cx + dx * s, cy + dy * s, 26 * s, 32 * s, dx * .004]); }
+  else { const n = m.egg === 'oval' ? 7 : 8; for (let i = 0; i < n; i++) { const a = i / n * TAU; eggs.push([cx + Math.cos(a) * w * .19, cy - h * .05 + Math.sin(a) * h * .09, (m.egg === 'oval' ? 19 : 14) * s, (m.egg === 'oval' ? 24 : 27) * s, Math.cos(a) * .45]); } }
+  eggs.sort((a, b) => a[1] - b[1]).forEach(([x, y, rx, ry, rot]) => egg(c, x, y, rx, ry, rot, m.egg));
+}
+function paintBaby(cv, m, sp) {
+  const c = cv.getContext('2d'), w = cv.width, h = cv.height, s = w / 640;
+  const g = c.createRadialGradient(w / 2, h * .55, 20, w / 2, h * .55, w * .6); g.addColorStop(0, '#fff7df'); g.addColorStop(1, '#ead6a6');
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  const ex = w / 2, ey = h * .66, erx = 96 * s, ery = 112 * s, crack = ey - 8 * s;
+  c.fillStyle = 'rgba(80,60,30,.2)'; c.beginPath(); c.ellipse(ex, ey + ery * .95, erx * 1.1, 16 * s, 0, 0, TAU); c.fill();
+  c.fillStyle = '#d9c79e'; c.beginPath(); c.ellipse(ex, crack, erx * .96, 18 * s, 0, 0, TAU); c.fill();
+  c.save(); c.beginPath(); c.ellipse(ex, crack - ery * .55, erx * 1.35, ery * 1.05, 0, 0, TAU); c.clip();
+  c.translate(ex - erx * 1.25, crack - ery * 1.55); drawFit(c, sp, erx * 2.5, ery * 1.5, 0, 0, 1.2, m.head);
+  c.restore();
+  c.fillStyle = IVORY; c.strokeStyle = '#8a7a5a'; c.lineWidth = 4 * s;
+  c.beginPath(); c.moveTo(ex - erx, crack);
+  for (let i = 1; i <= 8; i++) c.lineTo(ex - erx + i * erx / 4, crack + (i % 2 ? -16 : 6) * s);
+  c.ellipse(ex, ey, erx, ery, 0, 0, Math.PI, false); c.closePath(); c.fill(); c.stroke();
+  dots(c, 'rgba(160,140,100,.6)', [ex - 40 * s, ey + 30 * s, 6 * s, ex + 30 * s, ey + 55 * s, 5 * s, ex + 50 * s, ey + 10 * s, 4 * s]);
+  c.fillStyle = IVORY; c.lineWidth = 3 * s;
+  poly(c, [ex + erx * 1.3, ey + ery * .95, ex + erx * 1.55, ey + ery * .7, ex + erx * 1.7, ey + ery * .95]);
+  poly(c, [ex - erx * 1.5, ey + ery * .97, ex - erx * 1.3, ey + ery * .8, ex - erx * 1.15, ey + ery * .97]);
+}
+function paintHabitat(cv, m, sp) {
+  const c = cv.getContext('2d'), w = cv.width, h = cv.height, H = HAB[m.hab], r = mulberry(m.id.length * 131 + m.id.charCodeAt(0));
+  const hz = h * .46;
+  paintArtBg(c, w, hz + 2, H.sky[0], H.sky[1]);
+  c.fillStyle = '#ffe27a'; c.beginPath(); c.arc(w * .86, h * .14, h * .07, 0, TAU); c.fill();
+  for (let i = 0; i < 3; i++) cloud(c, w * (.08 + i * .3) + r() * 60, h * (.07 + r() * .12), .9 + r() * .5);
+  if (H.hills) { ridge(c, w, hz, h * .17, '#b8c6d2', r); ridge(c, w, hz, h * .09, '#a3bba0', r); }
+  let gTop = hz;
+  if (H.water === 'sea') {
+    c.fillStyle = '#4fb3e3'; c.fillRect(0, hz, w, h * .1);
+    c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 3;
+    for (let i = 0; i < 7; i++) { const x = r() * w, y = hz + h * .02 + r() * h * .07; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 30, y); c.stroke(); }
+    gTop = hz + h * .1;
+  }
+  const g = c.createLinearGradient(0, gTop, 0, h); g.addColorStop(0, H.ground[0]); g.addColorStop(1, H.ground[1]);
+  c.fillStyle = g; c.fillRect(0, gTop, w, h - gTop);
+  const fishAt = [];
+  if (H.water === 'river' || H.water === 'bigriver') {
+    const big = H.water === 'bigriver', p = new Path2D();
+    p.moveTo(w * .12, gTop); p.bezierCurveTo(w * .02, gTop + (h - gTop) * .4, w * .38, gTop + (h - gTop) * .6, w * .22, h + 10);
+    c.lineCap = 'round';
+    c.strokeStyle = '#e8d59a'; c.lineWidth = big ? h * .26 : h * .12; c.stroke(p);
+    c.strokeStyle = '#4fb6e8'; c.lineWidth = big ? h * .21 : h * .085; c.stroke(p);
+    c.lineCap = 'butt';
+    fishAt.push([w * .1, gTop + (h - gTop) * .35], [w * .2, gTop + (h - gTop) * .7], [w * .24, gTop + (h - gTop) * .9]);
+  }
+  if (H.water === 'lagoon') {
+    const ly = gTop + (h - gTop) * .4;
+    c.fillStyle = '#e8d59a'; c.beginPath(); c.ellipse(w * .24, ly, w * .2, (h - gTop) * .2, 0, 0, TAU); c.fill();
+    c.fillStyle = '#4fb6e8'; c.beginPath(); c.ellipse(w * .24, ly, w * .17, (h - gTop) * .15, 0, 0, TAU); c.fill();
+  }
+  if (H.extra.includes('sauropods')) {
+    const sil = tinted(BY_ID.argen, 240, 150, 6, 'rgba(96,116,92,.5)');
+    c.drawImage(sil, w * .03, gTop + 10 - 144, 240, 150);
+    c.save(); c.translate(w * .97, 0); c.scale(-1, 1); c.drawImage(sil, 0, gTop + 6 - 96, 160, 100); c.restore();
+  }
+  for (let i = 0; i < 9; i++) plant(c, H.plants[i % H.plants.length], r() * w, gTop + 6 + r() * h * .05, h * (.16 + r() * .1), r);
+  if (sp.fly) placeSp(c, sp, w * .56, h * .36, w * .42, h * .36, 1.4, false);
+  else placeSp(c, sp, w * .6, h * .92, w * .56, h * .62, 0, true);
+  if (H.extra.includes('birds')) {
+    c.strokeStyle = '#33402f'; c.lineWidth = 3; c.lineCap = 'round';
+    for (const [x, y] of [[w * .3, h * .16], [w * .35, h * .2], [w * .26, h * .22]]) { c.beginPath(); c.moveTo(x - 12, y - 5); c.quadraticCurveTo(x - 5, y - 8, x, y); c.quadraticCurveTo(x + 5, y - 8, x + 12, y - 5); c.stroke(); }
+    c.lineCap = 'butt';
+  }
+  if (H.extra.includes('fish')) for (const [x, y] of fishAt) {
+    c.fillStyle = '#8fa3ad'; c.strokeStyle = '#3f5560'; c.lineWidth = 2.5;
+    c.beginPath(); c.ellipse(x, y, 20, 7, .2, 0, TAU); c.fill(); c.stroke(); poly(c, [x - 18, y - 3, x - 30, y - 10, x - 28, y + 6]);
+  }
+  if (H.extra.includes('dragonflies')) for (const [x, y] of [[w * .3, h * .55], [w * .82, h * .5]]) {
+    c.strokeStyle = '#2b5d7a'; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 14, y); c.lineTo(x + 14, y); c.stroke();
+    c.fillStyle = 'rgba(200,235,255,.8)'; c.lineWidth = 1.5;
+    for (const sgn of [-1, 1]) { c.beginPath(); c.ellipse(x + 2, y + sgn * 8, 9, 4, sgn * .4, 0, TAU); c.fill(); c.stroke(); }
+  }
+  plant(c, H.plants[0], w * .03, h + 4, h * .5, r);
+  plant(c, H.plants[1 % H.plants.length], w * .98, h + 4, h * .4, r);
+}
+function useImg(cv, key, alt) {
+  const src = IMAGENES[key];
+  if (!src || !cv) return false;
+  const img = new Image(); img.src = src; img.alt = alt; img.className = cv.className; cv.replaceWith(img);
+  return true;
+}
+function paintArt(m, sp) {
+  const $ = id => document.getElementById(id);
+  if (useImg($('f-hero'), m.id + '-cuerpo', m.name)) heroC = null;
+  if (!useImg($('f-feat'), m.id + '-cabeza', m.feat.label)) paintFeat($('f-feat'), m, sp);
+  paintFossil($('f-fossil'), sp);
+  if (!useImg($('f-nest'), m.id + '-nido', 'Nido con huevos')) paintNest($('f-nest'), m);
+  if (!useImg($('f-baby'), m.id + '-bebe', 'Cría saliendo del huevo')) paintBaby($('f-baby'), m, sp);
+  if (!useImg($('f-hab'), m.id + '-habitat', 'Su ambiente')) paintHabitat($('f-hab'), m, sp);
+}
+
+/* ---------- ambient sound (optional) ---------- */
+let amb = null;
+function ambientOn() {
+  if (!soundOn) return false;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const len = actx.sampleRate * 3, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+    const src = actx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+    const g = actx.createGain(); g.gain.value = .14;
+    src.connect(lp).connect(g).connect(actx.destination); src.start();
+    const chirp = setInterval(() => { if (Math.random() < .55) { const f = rand(1900, 3200), n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) tone(f + i * 140, i * .13, .09, 'sine', .035); } }, 1500);
+    amb = { src, chirp };
+    return true;
+  } catch { return false; }
+}
+function ambientOff() { if (!amb) return; try { amb.src.stop(); } catch {} clearInterval(amb.chirp); amb = null; }
+function paintAmb() { document.querySelectorAll('.amb').forEach(b => b.setAttribute('aria-pressed', String(!!amb))); }
+document.querySelectorAll('.amb').forEach(b => b.addEventListener('click', () => { if (amb) ambientOff(); else ambientOn(); paintAmb(); }));
+
+/* ---------- museum screens ---------- */
+const museumEl = document.getElementById('museum'), fichaEl = document.getElementById('ficha');
+const mCats = document.getElementById('m-cats'), fBody = document.getElementById('f-body');
+let fIdx = 0, heroC = null, heroSp = null, readTexts = [];
+
+function cardHTML(m, i) {
+  const d = DIET[m.diet], best = museoBest[m.id] || 0;
+  return `<button class="mcard diet-${m.diet}" data-id="${m.id}" style="--i:${i}">
+    <canvas width="320" height="200" aria-hidden="true"></canvas>
+    ${m.ar ? '<span class="ar"><span class="flag"></span>Argentina</span>' : ''}
+    <span class="mname">${m.name}</span>
+    <span class="msci">${m.sci}</span>
+    <span class="chip">${ico(d.icon)}${d.label}</span>
+    <span class="mplace">${ico('pin')}${m.placeShort}</span>
+    <span class="mfoot"><span class="mstars" title="Estrellas de las preguntas">${starsRow(best)}</span>${found.has(m.id) ? '<span class="seen">Visto en el valle</span>' : ''}</span>
+  </button>`;
+}
+function renderMuseum() {
+  let i = 0;
+  mCats.innerHTML = CATS.map(cat => `<section class="cat" aria-labelledby="cat-${cat.key}">
+      <div class="cat-head"><h2 class="plaque" id="cat-${cat.key}">${cat.title}</h2><p class="cat-note">${cat.note}</p></div>
+      <div class="grid">${MUSEO.filter(m => m.cat === cat.key).map(m => cardHTML(m, i++)).join('')}</div>
+    </section>`).join('');
+  mCats.querySelectorAll('.mcard').forEach(card => {
+    const cv = card.querySelector('canvas');
+    drawFit(cv.getContext('2d'), BY_ID[card.dataset.id], cv.width, cv.height, 18, 0, 1.2);
+    card.addEventListener('click', () => { sfx.tap(); openFicha(ORDER.findIndex(m => m.id === card.dataset.id)); });
+  });
+}
+function openMuseum() {
+  frozen = true; hint.hidden = true;
+  renderMuseum();
+  fichaEl.hidden = true; museumEl.hidden = false; museumEl.scrollTop = 0;
+  document.getElementById('m-back').focus({ preventScroll: true });
+}
+function closeMuseum() {
+  museumEl.hidden = true; fichaEl.hidden = true; heroC = null;
+  ambientOff(); paintAmb();
+  try { speechSynthesis.cancel(); } catch {}
+  frozen = !quiz.hidden || !win.hidden;
+  paintAlbum();
+}
+function backToMuseum() {
+  const id = ORDER[fIdx].id;
+  try { speechSynthesis.cancel(); } catch {}
+  fichaEl.hidden = true; heroC = null;
+  renderMuseum(); museumEl.hidden = false;
+  const card = mCats.querySelector(`[data-id="${id}"]`);
+  if (card) { card.scrollIntoView({ block: 'center' }); card.focus({ preventScroll: true }); }
+}
+
+function fichaHTML(m, sp) {
+  const d = DIET[m.diet]; readTexts = []; let n = 0;
+  const R = t => { readTexts.push(t); return readTexts.length - 1; };
+  const listen = (t, label) => `<button class="listen" data-r="${R(t)}" aria-label="Escuchar ${label}">${SPK}<span>Escuchar</span></button>`;
+  const panel = (icon, title, inner, read, cls = '') => `<section class="panel ${cls}" style="--i:${n++}"><div class="p-head"><h2>${ico(icon)}${title}</h2>${listen(read, title)}</div>${inner}</section>`;
+  const pct = Math.max(2, Math.min(100, m.size / 35 * 100));
+  const intro = `${m.name}. ${m.cat === 'volador' ? 'No era un dinosaurio: era un reptil volador. ' : ''}Vivió ${m.era.toLowerCase()}. ${m.sizeTxt}. ${d.label}: ${m.dietTxt} Vivía en ${m.place}.`;
+  const hero = `<section class="panel hero" style="--i:${n++}">
+    <div class="hero-top">
+      <canvas id="f-hero" class="art heroart" width="800" height="500" role="img" aria-label="Ilustración de ${m.name}"></canvas>
+      <div class="hero-txt">
+        ${m.ar ? '<span class="ar inline"><span class="flag"></span>Descubierto en Argentina</span>' : ''}
+        ${m.cat === 'volador' ? '<span class="ar inline warn">Reptil volador: no era un dinosaurio</span>' : ''}
+        <h1 class="f-name">${m.name}</h1>
+        <div class="f-sci">${m.sci}</div>
+        ${listen(intro, 'presentación')}
+      </div>
+    </div>
+    <div class="facts">
+      <div class="fact-box"><b>${ico('clock')}Cuándo vivió</b><span>${m.era}</span><small>${m.period}</small></div>
+      <div class="fact-box"><b>${ico('ruler')}Tamaño</b><span>${m.sizeTxt}</span><div class="bar" role="img" aria-label="Unos ${m.size} metros, comparado con un colectivo de 12 metros"><span style="width:${pct}%"></span><i style="left:${12 / 35 * 100}%"></i></div></div>
+      <div class="fact-box"><b>${ico(d.icon)}Alimentación</b><span class="chip">${ico(d.icon)}${d.label}</span><small>${m.dietTxt}</small></div>
+      <div class="fact-box"><b>${ico('pin')}Dónde vivía</b><span>${m.place}</span></div>
+    </div>
+  </section>`;
+  const como = panel('look', '¿Cómo era?', `<div class="two">
+      <figure class="fig"><canvas id="f-feat" class="art" width="640" height="400" role="img" aria-label="${m.feat.label}"></canvas><figcaption>${m.feat.label}</figcaption></figure>
+      <p>${m.como}</p></div>`, m.como);
+  const ds = m.desc;
+  const desc = panel('dig', '¿Cómo lo descubrieron?', `<div class="two">
+      <figure class="fig"><canvas id="f-fossil" class="art" width="640" height="400" role="img" aria-label="Fósil de ${m.name}"></canvas><figcaption>Los fósiles son huesos que, con muchísimo tiempo, se volvieron piedra.</figcaption></figure>
+      <div class="stack"><dl class="disc"><dt>Año</dt><dd>${ds.year}</dd><dt>Lugar</dt><dd>${ds.where}</dd><dt>Quién</dt><dd>${ds.who}</dd><dt>Qué encontraron</dt><dd>${ds.what}</dd></dl><p>${ds.how}</p></div>
+    </div>`, `Año: ${ds.year}. Lugar: ${ds.where}. Quién: ${ds.who}. Qué encontraron: ${ds.what} ${ds.how}`);
+  const comida = panel(d.icon, '¿Qué comía?', `<span class="chip">${ico(d.icon)}${d.label}</span><p>${m.comida}</p>`, `${d.label}. ${m.comida}`);
+  const nacia = panel('egg', '¿Cómo nacía?', `<div class="two">
+      <figure class="fig"><canvas id="f-nest" class="art" width="640" height="400" role="img" aria-label="Nido con huevos"></canvas><figcaption>${m.nestCap}</figcaption></figure>
+      <figure class="fig"><canvas id="f-baby" class="art" width="640" height="400" role="img" aria-label="Cría saliendo del huevo"></canvas><figcaption>Ilustración imaginada de una cría saliendo del huevo.</figcaption></figure>
+    </div>
+    <div class="two">
+      <div class="know"><h3>${ico('check')}Lo que sabemos</h3><ul class="lst">${m.sabemos.map(t => `<li>${t}</li>`).join('')}</ul></div>
+      <div class="think"><h3>${ico('bulb')}Lo que creen los científicos (hipótesis)</h3><ul class="lst">${m.creen.map(t => `<li>${t}</li>`).join('')}</ul></div>
+    </div>`, `Lo que sabemos: ${m.sabemos.join(' ')} Lo que creen los científicos: ${m.creen.join(' ')}`);
+  const curio = panel('star', 'Curiosidades', `<ul class="curio">${m.curio.map(t => `<li>${ico('star')}<span>${t}</span></li>`).join('')}</ul>`, m.curio.join(' '));
+  const mundo = panel('mountain', '¿Cómo era su mundo?', `<figure class="fig"><canvas id="f-hab" class="art wide" width="960" height="480" role="img" aria-label="${m.name} en su ambiente"></canvas><figcaption>Ilustración de ${m.name} en su ambiente.</figcaption></figure><p>${m.mundo}</p>`, m.mundo);
+  const qs = m.quiz.map((q, qi) => {
+    const opts = shuffle(q.o.map((t, j) => ({ t, ok: j === 0 })));
+    return `<div class="qq" data-q="${qi}"><h3><span>${qi + 1}. ${q.q}</span>${listen(q.q + ' ' + opts.map(o => o.t).join('. '), 'pregunta ' + (qi + 1))}</h3>
+      <div class="qopts">${opts.map(o => `<button class="qopt" data-ok="${o.ok ? 1 : 0}">${o.t}</button>`).join('')}</div>
+      <p class="qfb" hidden></p></div>`;
+  }).join('');
+  const quizP = panel('question', '¡Preguntas!', `<p>Respondé y ganá una estrella por cada respuesta correcta.</p>${qs}<div class="qres" id="f-res" hidden></div>`, `Preguntas sobre ${m.name}. Respondé y ganá estrellas.`, 'quizp');
+  const foot = `<nav class="f-foot" aria-label="Navegación entre fichas">
+    <button class="pill" data-go="prev">${ico('back')}Anterior</button>
+    <button class="pill alt" data-go="museum">${ico('museum')}Volver al museo</button>
+    <button class="pill" data-go="next">Siguiente${ico('next')}</button></nav>`;
+  return hero + como + desc + comida + nacia + curio + mundo + quizP + foot;
+}
+function openFicha(i) {
+  fIdx = (i + ORDER.length) % ORDER.length;
+  const m = ORDER[fIdx], sp = BY_ID[m.id];
+  try { speechSynthesis.cancel(); } catch {}
+  fBody.innerHTML = fichaHTML(m, sp);
+  fichaEl.className = 'screen diet-' + m.diet;
+  museumEl.hidden = true; fichaEl.hidden = false; fichaEl.scrollTop = 0;
+  document.getElementById('f-count').textContent = (fIdx + 1) + ' de ' + ORDER.length;
+  heroC = document.getElementById('f-hero'); heroSp = sp;
+  paintArt(m, sp);
+  fBody.querySelectorAll('.listen').forEach(b => b.addEventListener('click', () => speak(readTexts[+b.dataset.r])));
+  fBody.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
+  setupQuiz(m);
+}
+function go(where) {
+  sfx.tap();
+  if (where === 'prev') openFicha(fIdx - 1);
+  else if (where === 'next') openFicha(fIdx + 1);
+  else backToMuseum();
+}
+function drawHero() {
+  const c = heroC.getContext('2d'), w = heroC.width, h = heroC.height;
+  c.clearRect(0, 0, w, h);
+  c.save(); c.translate(0, Math.sin(clock * 2.2) * 5);
+  drawFit(c, heroSp, w, h, 42, Math.sin(clock * 3) * .18, clock * 6);
+  c.restore();
+}
+function setupQuiz(m) {
+  let answered = 0, correct = 0;
+  const res = document.getElementById('f-res');
+  fBody.querySelectorAll('.qq').forEach(el => {
+    const q = m.quiz[+el.dataset.q];
+    el.querySelectorAll('.qopt').forEach(b => b.addEventListener('click', () => {
+      if (el.dataset.done) return;
+      el.dataset.done = '1';
+      const ok = b.dataset.ok === '1';
+      el.querySelectorAll('.qopt').forEach(x => {
+        x.disabled = true;
+        if (x.dataset.ok === '1') x.classList.add('right');
+        else x.classList.add(x === b ? 'wrongpick' : 'dim');
+      });
+      const fb = el.querySelector('.qfb');
+      fb.hidden = false; fb.className = 'qfb ' + (ok ? 'ok' : 'no');
+      fb.textContent = (ok ? '¡Correcto! ' : '¡Uy, era otra! ') + q.why;
+      answered++;
+      if (ok) { correct++; sfx.right(); const r = b.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 24); }
+      else sfx.wrong();
+      speak(fb.textContent);
+      if (answered === m.quiz.length) setTimeout(() => finishQuiz(m, correct, res), 900);
+    }));
+  });
+}
+function finishQuiz(m, correct, res) {
+  const best = museoBest[m.id] || 0, gain = Math.max(0, correct - best);
+  if (correct > best) museoBest[m.id] = correct;
+  stars += gain; save(); starsEl.textContent = stars;
+  const cheer = correct === 3 ? `¡Perfecto! Sabés un montón sobre el ${m.name}.` : correct === 0 ? '¡Seguí intentando, vos podés!' : '¡Muy bien!';
+  const extra = gain ? `Ganaste ${gain} ${gain === 1 ? 'estrella nueva' : 'estrellas nuevas'}.` : (correct > 0 ? 'Ya tenías estas estrellas. ¡Probá con otro dinosaurio!' : '');
+  res.innerHTML = `<div>${starsRow(correct)}</div><p class="res-title">Respondiste bien ${correct} de 3</p><p>${cheer} ${extra}</p><button class="pill" id="f-retry">Responder otra vez</button>`;
+  res.hidden = false;
+  res.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+  if (correct === 3) burst(W / 2, H / 2, 60);
+  speak(`Respondiste bien ${correct} de 3. ${cheer} ${extra}`);
+  document.getElementById('f-retry').addEventListener('click', () => {
+    openFicha(fIdx);
+    const qp = fBody.querySelector('.quizp'); if (qp) qp.scrollIntoView({ block: 'start' });
+  });
+}
+
+const home = document.getElementById('home');
+function showHome() {
+  frozen = true; hint.hidden = true; home.hidden = false;
+  document.getElementById('h-progress').textContent =
+    `Tenés ${stars} ${stars === 1 ? 'estrella' : 'estrellas'} y descubriste ${found.size} de ${SPECIES.length} dinosaurios.`;
+  for (const [id, spId] of [['h-valle', 'trex'], ['h-museo', 'argen']]) {
+    const cv = document.getElementById(id), c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height); drawFit(c, BY_ID[spId], cv.width, cv.height, 14, 0, 1.2);
+  }
+  document.getElementById('go-valle').focus({ preventScroll: true });
+}
+document.getElementById('go-valle').addEventListener('click', () => {
+  sfx.tap(); home.hidden = true; frozen = !quiz.hidden || !win.hidden; if (!found.size) hint.hidden = false;
+});
+document.getElementById('go-museo').addEventListener('click', () => { sfx.tap(); home.hidden = true; openMuseum(); });
+document.getElementById('open-home').addEventListener('click', () => { sfx.tap(); showHome(); });
+document.getElementById('m-back').addEventListener('click', () => { closeMuseum(); showHome(); });
+document.getElementById('m-listen').addEventListener('click', () => speak(document.querySelector('.sabias').innerText.replace('Escuchar', '')));
+document.getElementById('f-back').addEventListener('click', () => go('museum'));
+document.getElementById('f-prev').addEventListener('click', () => go('prev'));
+document.getElementById('f-next').addEventListener('click', () => go('next'));
+document.getElementById('to-museum').addEventListener('click', () => {
+  const id = quizSp.id; closeQuiz(); openMuseum(); openFicha(ORDER.findIndex(m => m.id === id));
+});
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!fichaEl.hidden) backToMuseum(); else if (!museumEl.hidden) { closeMuseum(); showHome(); }
+});
+
+/* ---------- main loop ---------- */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
+  if (!frozen) update(dt);
+  const inMuseum = !museumEl.hidden || !fichaEl.hidden;
+  if (!inMuseum) render();
+  renderFx(dt);
+  if (!fichaEl.hidden && heroC) drawHero();
+  if (!quiz.hidden && quizSp) {
+    const pw = portrait.width, ph = portrait.height;
+    pctx.clearRect(0, 0, pw, ph);
+    pctx.save();
+    pctx.translate(0, Math.sin(clock * 2.5) * 4);
+    drawFit(pctx, quizSp, pw, ph, 34, Math.sin(clock * 3) * .15, clock * 6);
+    pctx.restore();
+  }
+  requestAnimationFrame(loop);
+}
+
+addEventListener('resize', resize);
+resize();
+populate();
+paintSound();
+paintAlbum();
+showHome();
+requestAnimationFrame(loop);
+})();
+</script>
+
+</body></html>
