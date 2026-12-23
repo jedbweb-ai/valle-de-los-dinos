@@ -319,6 +319,12 @@ body {
   #hint, .card, .hudpill.pop, .stars.pop, .m-arrow, .answer.wrong { animation: none; }
 }
 
+#install { min-height: 52px; margin: 0 auto; font-size: 1.15rem; }
+#install-help { z-index: 60; }
+#install-help .card { text-align: center; }
+#install-help img { width: 96px; height: 96px; border-radius: 22px; display: block; margin: 0 auto; }
+#install-steps { text-align: left; margin: 0; padding-left: 1.4em; display: grid; gap: 10px; font-size: 1.12rem; line-height: 1.35; }
+#install-steps svg { width: 22px; height: 22px; vertical-align: -4px; }
 .credit { font-size: .95rem; opacity: .8; }
 .credit a { color: var(--ink); }
 /* ---------- version 4 ---------- */
@@ -386,12 +392,14 @@ body {
 #ztoast { position: fixed; z-index: 9; top: 30%; left: 50%; transform: translateX(-50%); pointer-events: none; white-space: nowrap; font: 700 clamp(1.7rem, 7vw, 3rem)/1.1 var(--font); color: #fff; -webkit-text-stroke: 8px #23361f; paint-order: stroke fill; animation: ztoast 2.2s ease both; }
 @keyframes ztoast { 0% { opacity: 0; translate: 0 18px; } 14%, 76% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -12px; } }
 @media (min-width: 900px) { #zbar { top: calc(env(safe-area-inset-top, 0px) + 14px); } }
+@media (max-width: 560px) { .home-card .choice { display: grid; grid-template-columns: 42% 1fr; column-gap: 12px; align-items: center; text-align: left; padding: 10px 14px; } .home-card .choice canvas { grid-row: 1 / 3; width: 100%; height: auto; } .home-card .choice b { align-self: end; line-height: 1.15; } .home-card .choice span { align-self: start; } }
 #portrait.sea, .seaf .heroart { background: linear-gradient(#8fe0f2, #2b8fd0 62%, #135f9e); }
 .slot { position: relative; }
 .born { position: absolute; right: 6px; top: 6px; width: 17px; height: 22px; background: radial-gradient(circle at 35% 30%, #fffdf4, #f6dda6); border: 2.5px solid #5a4326; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; }
 @media (prefers-reduced-motion: reduce) { #ztoast, #zbar button.goal { animation: none; } .m-bar, .m-arrow, .hudpill.pop, .stars.pop { animation: none; } }
 </style>
 
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2f7d32"><link rel="icon" type="image/png" href="iconos/icono-192.png"><link rel="apple-touch-icon" href="iconos/apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dinos">
 </head><body>
 <div id="home" class="overlay">
   <div class="card home-card" role="dialog" aria-modal="true" aria-labelledby="h-title">
@@ -401,6 +409,7 @@ body {
       <button class="choice play" id="go-valle"><canvas id="h-valle" width="320" height="200" aria-hidden="true"></canvas><b>Salir a explorar</b><span>Nieve, selva, mar y desierto: buscá dinosaurios y huevos</span></button>
       <button class="choice museo" id="go-museo"><canvas id="h-museo" width="320" height="200" aria-hidden="true"></canvas><b>Museo de Dinosaurios</b><span>Conocé su historia y respondé preguntas</span></button>
     </div>
+    <button class="pill" id="install" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7 10l5 5 5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Descargar en el celu</button>
     <p class="home-sub" id="h-progress"></p>
     <p class="home-sub credit"><a href="https://juliandomenech.com/?utm_source=juego&amp;utm_medium=credito&amp;utm_campaign=valle-de-los-dinos" target="_blank" rel="noopener">Creado por Julián Domenech</a></p>
   </div>
@@ -2665,6 +2674,30 @@ function loop(now) {
 }
 let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(resize, 120); });
 FONT = getComputedStyle(document.body).fontFamily; resize(); populate(); paintSound(); paintHud(); showHome(); requestAnimationFrame(loop);
+})();
+</script>
+<div id="install-help" class="overlay" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="install-t"><button class="iconbtn close" id="install-close" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button><img src="iconos/icono-192.png" alt="" width="96" height="96"><h2 id="install-t">Tené el juego en el celu</h2><ol id="install-steps"></ol><button class="big" id="install-ok">Entendido</button></div></div>
+<script>
+/* install as an app: only in the copy that lives on its own site */
+(() => {
+  const btn = document.getElementById('install'), box = document.getElementById('install-help'), how = document.getElementById('install-steps'), ua = navigator.userAgent;
+  const inApp = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua), embedded = /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/.test(ua) || (ios && !/Safari\//.test(ua));
+  let ask = null;
+  if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});
+  btn.hidden = inApp;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; });
+  addEventListener('appinstalled', () => { ask = null; btn.hidden = true; box.hidden = true; });
+  const share = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const steps = () => embedded ? ['Este navegador no deja instalar juegos.', `Abrí el menú y elegí <b>Abrir en ${ios ? 'Safari' : 'Chrome'}</b>.`, 'Después volvé a tocar este botón.']
+    : ios ? [`Tocá <b>Compartir</b> ${share} en el navegador. Si no lo ves, está en el menú de los tres puntitos.`, 'Bajá y elegí <b>Agregar a inicio</b>.', 'Tocá <b>Agregar</b>. ¡Listo! Aparece el ícono del dinosaurio.']
+    : android ? ['Abrí el menú del navegador (los <b>tres puntitos</b> o rayitas).', 'Elegí <b>Agregar a la pantalla principal</b> o <b>Instalar app</b>.', 'Confirmá. ¡Listo! Aparece el ícono del dinosaurio.']
+    : ['Abrí este juego en el celular para tenerlo como una app.', 'En la compu, con Chrome o Edge: buscá el ícono de <b>instalar</b> al final de la barra de direcciones.'];
+  btn.addEventListener('click', async () => {
+    if (ask) { const e = ask; ask = null; try { await e.prompt(); await e.userChoice; } catch {} return; }
+    how.innerHTML = steps().map(t => `<li>${t}</li>`).join(''); box.hidden = false; document.getElementById('install-close').focus({ preventScroll: true });
+  });
+  const close = () => { box.hidden = true; btn.focus({ preventScroll: true }); };
+  document.getElementById('install-close').addEventListener('click', close); document.getElementById('install-ok').addEventListener('click', close); box.addEventListener('click', e => { if (e.target === box) close(); });
 })();
 </script>
 </body></html>
