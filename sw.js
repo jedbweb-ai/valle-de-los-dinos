@@ -1,5 +1,5 @@
 /* juega sin internet: primero la version nueva de la red, si no hay, la guardada */
-const C = 'dinos-ebf5cd4f', BASE = ['./', 'manifest.webmanifest', 'iconos/icono-192.png', 'iconos/icono-512.png'];
+const C = 'dinos-7ecf1280', BASE = ['./', 'manifest.webmanifest', 'iconos/icono-192.png', 'iconos/icono-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(BASE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('dinos-') && n !== C).map(n => caches.delete(n)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
